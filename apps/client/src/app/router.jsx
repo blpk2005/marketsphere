@@ -14,12 +14,16 @@ import {
 import { HomePage } from "../features/buyer/HomePage.jsx";
 import { ProductListPage } from "../features/products/ProductListPage.jsx";
 import { ProductDetailPage } from "../features/products/ProductDetailPage.jsx";
+import { RootLayout } from "./RootLayout.jsx";
 import { RouteSuspense } from "./RouteSuspense.jsx";
 import * as pages from "./lazyPages.js";
 
 export const router = createBrowserRouter([
     {
-        element: <GuestOnlyRoute />,
+        element: <RootLayout />,
+        children: [
+            {
+                element: <GuestOnlyRoute />,
         children: [
             {
                 path: "/login",
@@ -331,6 +335,8 @@ export const router = createBrowserRouter([
                     },
                 ],
             },
+        ],
+    },
         ],
     },
 ]);

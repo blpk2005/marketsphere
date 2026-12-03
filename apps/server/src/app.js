@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -22,10 +25,32 @@ import {
 
 const app = express();
 
+const clientDistDir = path.resolve(
+    fileURLToPath(new URL("../../client/dist", import.meta.url))
+);
+const clientIndexPath = path.join(clientDistDir, "index.html");
+
 app.set("trust proxy", 1);
 
 // Security
-app.use(helmet());
+app.use(
+    helmet({
+        contentSecurityPolicy: {
+            directives: {
+                defaultSrc: ["'self'"],
+                scriptSrc: ["'self'"],
+                styleSrc: [
+                    "'self'",
+                    "'unsafe-inline'",
+                    "https://fonts.googleapis.com",
+                ],
+                fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
+                imgSrc: ["'self'", "data:", "blob:", "https:"],
+                connectSrc: ["'self'", "https:"],
+            },
+        },
+    })
+);
 
 // CORS
 app.use(
@@ -78,6 +103,39 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/seller", sellerPortalRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/uploads", uploadRoutes);
+
+// Root & favicon handlers for Render health probes and SPA hosting
+if (fs.existsSync(clientIndexPath)) {
+    app.use(express.static(clientDistDir, { index: "index.html" }));
+
+    app.get("/favicon.ico", (_req, res) => res.sendStatus(204));
+
+    app.get("*", (req, res, next) => {
+        if (req.path === "/api" || req.path.startsWith("/api/")) {
+            return next();
+        }
+        return res.sendFile(clientIndexPath);
+    });
+
+    app.head("*", (req, res, next) => {
+        if (req.path === "/api" || req.path.startsWith("/api/")) {
+            return next();
+        }
+        return res.sendStatus(200);
+    });
+} else {
+    app.head("/", (_req, res) => res.sendStatus(200));
+
+    app.get("/", (_req, res) => {
+        res.status(200).json({
+            success: true,
+            message: "MarketSphere API is running",
+            health: "/api/health",
+        });
+    });
+
+    app.get("/favicon.ico", (_req, res) => res.sendStatus(204));
+}
 
 // 404 handler (must come before global error handler)
 app.use(notFoundMiddleware);

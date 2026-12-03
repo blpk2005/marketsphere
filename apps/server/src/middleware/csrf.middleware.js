@@ -2,10 +2,20 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export const getAllowedOrigins = () => {
     const raw = process.env.CLIENT_URL || "http://localhost:5173";
-    return raw
+    const configured = raw
         .split(",")
         .map((origin) => origin.trim().replace(/\/$/, ""))
         .filter(Boolean);
+    if (process.env.RENDER_EXTERNAL_URL) {
+        const renderOrigin = process.env.RENDER_EXTERNAL_URL.trim().replace(
+            /\/$/,
+            ""
+        );
+        if (renderOrigin && !configured.includes(renderOrigin)) {
+            configured.push(renderOrigin);
+        }
+    }
+    return configured;
 };
 
 /**
@@ -23,7 +33,11 @@ export const csrfOriginGuard = (req, res, next) => {
     const secFetchSite = req.get("sec-fetch-site");
 
     if (requestOrigin) {
-        if (!allowedOrigins.includes(requestOrigin)) {
+        const host = req.get("host");
+        const isSameOrigin =
+            secFetchSite === "same-origin" ||
+            (host && requestOrigin === `${req.protocol}://${host}`);
+        if (!isSameOrigin && !allowedOrigins.includes(requestOrigin)) {
             return res.status(403).json({
                 success: false,
                 message: "Cross-origin request blocked",

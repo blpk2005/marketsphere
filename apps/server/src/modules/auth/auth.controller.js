@@ -1,13 +1,17 @@
 import { registerSchema, loginSchema } from "./auth.validation.js";
 import { registerUser, loginUser } from "./auth.service.js";
 
-const cookieOptions = () => ({
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 24 * 60 * 60 * 1000,
-});
+const cookieOptions = () => {
+    const isProduction = process.env.NODE_ENV === "production";
+    return {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite:
+            process.env.COOKIE_SAME_SITE || (isProduction ? "none" : "lax"),
+        path: "/",
+        maxAge: 24 * 60 * 60 * 1000,
+    };
+};
 
 const sendAuthResponse = (res, result, statusCode = 200) => {
     const cookieName = process.env.COOKIE_NAME || "marketsphere_token";
@@ -63,13 +67,9 @@ export const login = async (req, res, next) => {
 
 export const logout = (req, res) => {
     const cookieName = process.env.COOKIE_NAME || "marketsphere_token";
+    const { maxAge: _maxAge, ...clearOptions } = cookieOptions();
 
-    res.clearCookie(cookieName, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-    });
+    res.clearCookie(cookieName, clearOptions);
 
     return res.status(200).json({
         success: true,
