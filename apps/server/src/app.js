@@ -109,7 +109,16 @@ app.use("/api/uploads", uploadRoutes);
 
 // Root & favicon handlers for Render health probes and SPA hosting
 if (fs.existsSync(clientIndexPath)) {
-    app.use(express.static(clientDistDir, { index: "index.html" }));
+    app.use(
+        express.static(clientDistDir, {
+            index: "index.html",
+            setHeaders: (res, filePath) => {
+                if (filePath.endsWith(`${path.sep}index.html`)) {
+                    res.setHeader("Cache-Control", "no-store");
+                }
+            },
+        })
+    );
 
     app.get("/favicon.ico", (_req, res) => res.sendStatus(204));
 
@@ -117,6 +126,7 @@ if (fs.existsSync(clientIndexPath)) {
         if (req.path === "/api" || req.path.startsWith("/api/")) {
             return next();
         }
+        res.setHeader("Cache-Control", "no-store");
         return res.sendFile(clientIndexPath);
     });
 
