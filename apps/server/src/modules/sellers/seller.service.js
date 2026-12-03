@@ -1,0 +1,96 @@
+
+import mongoose from "mongoose";
+import { User, Seller, SellerPlan, Subscription } from "../index.js";
+
+const makeSlug = (value) =>
+    value.toLowerCase().trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
+
+const createError = (message, status = 400) => {
+    const error = new Error(message);
+    error.status = status;
+    return error;
+};
+
+export const applyAsSeller = async (userId, data) => {
+    const user = await User.findById(userId);
+
+    if (!user || !user.isActive) {
+        throw createError("User account not found", 404);
+    }
+
+    if (user.role !== "buyer") {
+        throw createError("Only buyer accounts can apply as sellers", 403);
+    }
+
+    const existing = await Seller.findOne({ user: userId });
+
+    if (existing) {
+        throw createError("A seller application already exists", 409);
+    }
+
+    const freePlan = await SellerPlan.findOne({
+        name: "Free",
+        isActive: true,
+    });
+
+    if (!freePlan) {
+        throw createError("Free seller plan is not configured", 500);
+    }
+
+    const slug = makeSlug(data.storeName);
+
+    const duplicateSlug = await Seller.findOne({ slug });
+
+    if (duplicateSlug) {
+        throw createError("This store name is already taken", 409);
+    }
+
+    const session = await mongoose.startSession();
+
+    try {
+        let seller;
+
+        await session.withTransaction(async () => {
+            [seller] = await Seller.create(
+                [{
+                    user: user._id,
+                    storeName: data.storeName,
+                    slug,
+                    description: data.description || "",
+                    contactEmail: data.contactEmail || user.email,
+                    phone: data.phone || user.phone || "",
+                    status: "pending",
+                    plan: freePlan._id,
+                }],
+                { session }
+            );
+
+            await Subscription.create(
+                [{
+                    seller: seller._id,
+                    plan: freePlan._id,
+                    status: "active",
+                    startDate: new Date(),
+                }],
+                { session }
+            );
+        });
+
+        return seller;
+    } finally {
+        await session.endSession();
+    }
+};
+
+export const getMySellerProfile = async (userId) => {
+    const seller = await Seller.findOne({ user: userId })
+        .populate("plan", "name price limits");
+
+    if (!seller) {
+        throw createError("Seller profile not found", 404);
+    }
+
+    return seller;
+};
