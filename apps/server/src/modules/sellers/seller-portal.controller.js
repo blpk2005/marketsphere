@@ -40,7 +40,7 @@ export const listOrders = async (req, res, next) => {
 
 export const updateOrderItem = async (req, res, next) => {
     try {
-        const { status } = req.body;
+        const { status } = req.body || {};
 
         const allowedStatuses = [
             "processing",
@@ -76,7 +76,7 @@ export const updateOrderItem = async (req, res, next) => {
 
 export const adjustInventory = async (req, res, next) => {
     try {
-        const { change, note } = req.body;
+        const { change, note } = req.body || {};
 
         if (!Number.isInteger(change) || change === 0) {
             return res.status(400).json({

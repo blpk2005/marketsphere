@@ -1,6 +1,7 @@
+import mongoose from "mongoose";
 import { z } from "zod";
 import { Seller, User, Product } from "../index.js";
-import { assertValidObjectId } from "../../utils/appError.js";
+import { assertValidObjectId, createError } from "../../utils/appError.js";
 
 const reviewSellerSchema = z.object({
     action: z.enum(["approve", "reject"]),
@@ -106,38 +107,40 @@ export const reviewSellerApplication = async (req, res, next) => {
         }
 
         const { action } = validation.data;
+        const session = await mongoose.startSession();
+        let seller;
 
-        const seller = await Seller.findOne({
-            _id: req.params.id,
-            status: "pending",
-        });
+        try {
+            await session.withTransaction(async () => {
+                seller = await Seller.findOne({
+                    _id: req.params.id,
+                    status: "pending",
+                }).session(session);
 
-        if (!seller) {
-            return res.status(404).json({
-                success: false,
-                message: "Pending seller application not found",
+                if (!seller) {
+                    throw createError("Pending seller application not found", 404);
+                }
+
+                const user = await User.findById(seller.user).session(session);
+
+                if (!user) {
+                    throw createError("Seller user account not found", 404);
+                }
+
+                if (action === "approve") {
+                    seller.status = "approved";
+                    user.role = "seller";
+                } else {
+                    seller.status = "rejected";
+                    // The user remains a buyer and can apply again
+                }
+
+                await seller.save({ session });
+                await user.save({ session });
             });
+        } finally {
+            await session.endSession();
         }
-
-        const user = await User.findById(seller.user);
-
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "Seller user account not found",
-            });
-        }
-
-        if (action === "approve") {
-            seller.status = "approved";
-            user.role = "seller";
-        } else {
-            seller.status = "rejected";
-            // The user remains a buyer and can apply again
-        }
-
-        await seller.save();
-        await user.save();
 
         res.json({
             success: true,
@@ -203,23 +206,37 @@ export const updateUserStatus = async (req, res, next) => {
             });
         }
 
-        const user = await User.findById(req.params.id);
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found",
-            });
-        }
+        const session = await mongoose.startSession();
+        let user;
 
-        if (user.role === "admin") {
-            return res.status(403).json({
-                success: false,
-                message: "Admin accounts cannot be deactivated via this endpoint",
-            });
-        }
+        try {
+            await session.withTransaction(async () => {
+                user = await User.findById(req.params.id).session(session);
+                if (!user) {
+                    throw createError("User not found", 404);
+                }
 
-        user.isActive = validation.data.isActive;
-        await user.save();
+                if (user.role === "admin") {
+                    throw createError(
+                        "Admin accounts cannot be deactivated via this endpoint",
+                        403
+                    );
+                }
+
+                user.isActive = validation.data.isActive;
+                await user.save({ session });
+
+                if (!user.isActive && user.role === "seller") {
+                    await Seller.updateOne(
+                        { user: user._id, status: "approved" },
+                        { $set: { status: "suspended" } },
+                        { session }
+                    );
+                }
+            });
+        } finally {
+            await session.endSession();
+        }
 
         res.json({
             success: true,

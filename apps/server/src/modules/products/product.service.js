@@ -342,7 +342,20 @@ export const getSellerProducts = async (userId, query) => {
 
     const filter = { seller: seller._id };
 
-    if (query.status) {
+    if (query.status !== undefined && query.status !== "") {
+        const allowedStatuses = [
+            "draft",
+            "pending",
+            "active",
+            "rejected",
+            "archived",
+        ];
+        if (
+            typeof query.status !== "string" ||
+            !allowedStatuses.includes(query.status)
+        ) {
+            throw createError("Invalid product status filter", 400);
+        }
         filter.status = query.status;
     }
 

@@ -14,7 +14,7 @@ const shippingSchema = z.object({
 
 export const checkout = async (req, res, next) => {
     try {
-        const validation = shippingSchema.safeParse(req.body.shippingAddress);
+        const validation = shippingSchema.safeParse(req.body?.shippingAddress);
 
         if (!validation.success) {
             return res.status(400).json({

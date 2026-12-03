@@ -62,7 +62,18 @@ export const getSellerOrders = async (
 ) => {
     const query = { "items.seller": sellerId };
 
-    if (status) {
+    if (status !== undefined && status !== "") {
+        const allowedStatuses = [
+            "pending",
+            "processing",
+            "shipped",
+            "delivered",
+            "cancelled",
+            "returned",
+        ];
+        if (typeof status !== "string" || !allowedStatuses.includes(status)) {
+            throw createError("Invalid order status filter", 400);
+        }
         query.items = {
             $elemMatch: {
                 seller: sellerId,

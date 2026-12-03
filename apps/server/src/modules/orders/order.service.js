@@ -10,6 +10,12 @@ import {
 } from "../index.js";
 import { assertValidObjectId, createError } from "../../utils/appError.js";
 
+const stripIdempotencyKey = (order) => {
+    const obj = typeof order.toObject === "function" ? order.toObject() : { ...order };
+    delete obj.idempotencyKey;
+    return obj;
+};
+
 export const checkout = async (userId, shippingAddress, idempotencyKey) => {
     const normalizedKey =
         typeof idempotencyKey === "string" ? idempotencyKey.trim() : "";
@@ -25,7 +31,7 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
     });
 
     if (existingOrder) {
-        return existingOrder;
+        return stripIdempotencyKey(existingOrder);
     }
 
     const session = await mongoose.startSession();
@@ -183,7 +189,7 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
             createdOrder = order;
         });
 
-        return createdOrder;
+        return stripIdempotencyKey(createdOrder);
     } catch (error) {
         // A duplicate key can occur if two retries race on the same key.
         if (error.code === 11000) {
@@ -192,7 +198,7 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
                 idempotencyKey: normalizedKey,
             });
 
-            if (duplicate) return duplicate;
+            if (duplicate) return stripIdempotencyKey(duplicate);
         }
 
         throw error;
