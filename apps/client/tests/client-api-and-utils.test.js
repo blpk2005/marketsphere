@@ -302,4 +302,42 @@ describe("Client API Service Contracts", () => {
             password: "NewPassword123!",
         });
     });
+
+    it("calls analytics range, inventory history, admin orders, and seller plan endpoints", async (t) => {
+        const calls = [];
+
+        t.mock.method(api, "get", async (url, config) => {
+            calls.push({ method: "GET", url, config });
+            return { data: { success: true, data: {}, orders: [], plans: [] } };
+        });
+        t.mock.method(api, "post", async (url, body) => {
+            calls.push({ method: "POST", url, body });
+            return { data: { success: true, seller: {} } };
+        });
+
+        await analyticsService.getSellerAnalytics({ range: "7d", startDate: "" });
+        await analyticsService.getAdminAnalytics({ startDate: "2026-01-01", endDate: "2026-01-31" });
+        await sellerPortalService.getInventoryHistory({ page: 1, changeType: "restock" });
+        await adminService.listOrders({ page: 2, paymentStatus: "paid" });
+        await sellerService.listPlans();
+        await sellerPortalService.changePlan("plan-pro-1");
+
+        assert.equal(calls[0].url, "/seller/analytics");
+        assert.deepEqual(calls[0].config, { params: { range: "7d" } });
+        assert.equal(calls[1].url, "/admin/analytics");
+        assert.deepEqual(calls[1].config, {
+            params: { startDate: "2026-01-01", endDate: "2026-01-31" },
+        });
+        assert.equal(calls[2].url, "/seller/inventory/history");
+        assert.deepEqual(calls[2].config, {
+            params: { page: 1, changeType: "restock" },
+        });
+        assert.equal(calls[3].url, "/admin/orders");
+        assert.deepEqual(calls[3].config, {
+            params: { page: 2, paymentStatus: "paid" },
+        });
+        assert.equal(calls[4].url, "/sellers/plans");
+        assert.equal(calls[5].url, "/seller/plan");
+        assert.deepEqual(calls[5].body, { planId: "plan-pro-1" });
+    });
 });

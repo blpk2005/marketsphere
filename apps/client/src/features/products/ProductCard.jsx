@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useAnalytics } from "../../hooks/useAnalytics.js";
 import { useToggleWishlist, useWishlist } from "../wishlist/useWishlist.js";
-import { formatCurrency } from "../../lib/utils.js";
+import {
+    formatCurrency,
+    getAnalyticsSessionId,
+} from "../../lib/utils.js";
 import { ProductImage } from "../../components/common/ProductImage.jsx";
 import { StoreLogo } from "../../components/common/StoreLogo.jsx";
 import { Badge } from "../../components/ui/Badge.jsx";
@@ -18,6 +21,41 @@ export function ProductCard({ product }) {
     const { data: wishlist } = useWishlist();
     const toggleWishlist = useToggleWishlist();
     const [imageIdx, setImageIdx] = useState(0);
+    const cardRef = useRef(null);
+    const impressionSentRef = useRef(false);
+
+    useEffect(() => {
+        if (!product?._id || impressionSentRef.current) return undefined;
+
+        const sendImpression = () => {
+            if (impressionSentRef.current) return;
+            impressionSentRef.current = true;
+            const sessionId = getAnalyticsSessionId();
+            track({
+                eventType: "product_impression",
+                productId: product._id,
+                idempotencyKey: `impression:${sessionId}:${product._id}`,
+            });
+        };
+
+        if (typeof IntersectionObserver === "undefined" || !cardRef.current) {
+            sendImpression();
+            return undefined;
+        }
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) {
+                    sendImpression();
+                    observer.disconnect();
+                }
+            },
+            { threshold: 0.25 }
+        );
+
+        observer.observe(cardRef.current);
+        return () => observer.disconnect();
+    }, [product?._id, track]);
 
     const images = product.images || [];
     const safeImageIdx =
@@ -83,7 +121,10 @@ export function ProductCard({ product }) {
     };
 
     return (
-        <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-150 hover:border-slate-300 hover:shadow-md">
+        <article
+            ref={cardRef}
+            className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-150 hover:border-slate-300 hover:shadow-md"
+        >
             <div className="relative aspect-4/3 overflow-hidden bg-slate-100">
                 <Link
                     to={`/products/${product._id}`}

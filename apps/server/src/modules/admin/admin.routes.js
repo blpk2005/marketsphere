@@ -10,6 +10,7 @@ import {
     updateUserStatus,
     listPendingProducts,
     reviewProduct,
+    listOrders,
 } from "./admin.controller.js";
 
 import { marketplaceAnalytics } from "../analytics/admin-analytics.controller.js";
@@ -33,7 +34,8 @@ router.patch("/users/:id/status", updateUserStatus);
 router.get("/pending-products", listPendingProducts);
 router.patch("/products/:id/review", reviewProduct);
 
-// Marketplace analytics
+// Orders & marketplace analytics
+router.get("/orders", listOrders);
 router.get("/analytics", marketplaceAnalytics);
 
 export default router;

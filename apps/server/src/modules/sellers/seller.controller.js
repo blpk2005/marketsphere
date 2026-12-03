@@ -92,3 +92,16 @@ export const updateMine = async (req, res, next) => {
         next(error);
     }
 };
+
+export const listPlans = async (req, res, next) => {
+    try {
+        const plans = await sellerService.listSellerPlans();
+
+        res.json({
+            success: true,
+            plans,
+        });
+    } catch (error) {
+        next(error);
+    }
+};

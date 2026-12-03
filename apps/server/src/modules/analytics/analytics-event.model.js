@@ -19,6 +19,8 @@ const analyticsEventSchema = new mongoose.Schema(
                 "checkout",
                 "checkout_started",
                 "purchase",
+                "cancellation",
+                "return",
             ],
             index: true,
         },

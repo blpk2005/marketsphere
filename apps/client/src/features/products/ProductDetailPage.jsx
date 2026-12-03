@@ -19,7 +19,11 @@ import { useAnalytics } from "../../hooks/useAnalytics.js";
 import { useProduct } from "./useProducts.js";
 import { useAddToCart } from "../cart/useCart.js";
 import { useToggleWishlist, useWishlist } from "../wishlist/useWishlist.js";
-import { formatCurrency, formatNumber } from "../../lib/utils.js";
+import {
+    formatCurrency,
+    formatNumber,
+    getAnalyticsSessionId,
+} from "../../lib/utils.js";
 import { getApiErrorMessage } from "../../lib/api.js";
 import { ProductImage } from "../../components/common/ProductImage.jsx";
 import { StoreLogo } from "../../components/common/StoreLogo.jsx";
@@ -63,11 +67,16 @@ export function ProductDetailPage({ bySlug = false }) {
         setQuantity(1);
     }, [lookupKey]);
 
-    // Track product_view once when product loads
+    // Track product_view once per session per product so page refreshes don't inflate views
     useEffect(() => {
         if (product?._id && trackedViewProductRef.current !== product._id) {
             trackedViewProductRef.current = product._id;
-            track({ eventType: "product_view", productId: product._id });
+            const sessionId = getAnalyticsSessionId();
+            track({
+                eventType: "product_view",
+                productId: product._id,
+                idempotencyKey: `view:${sessionId}:${product._id}`,
+            });
         }
     }, [product?._id, track]);
 

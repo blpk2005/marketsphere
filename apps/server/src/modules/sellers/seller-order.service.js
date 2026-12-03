@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Order from "../orders/order.model.js";
 import Product from "../products/product.model.js";
 import InventoryHistory from "../inventory/inventory-history.model.js";
+import AnalyticsEvent from "../analytics/analytics-event.model.js";
 import { assertValidObjectId, createError } from "../../utils/appError.js";
 
 /**
@@ -202,6 +203,27 @@ export const updateSellerOrderItemStatus = async ({
                         { session }
                     );
                 }
+
+                await AnalyticsEvent.create(
+                    [
+                        {
+                            eventType: "cancellation",
+                            product: item.product,
+                            seller: sellerId,
+                            user: order.buyer,
+                            idempotencyKey: `cancellation:${order._id}:${item._id}`,
+                            metadata: {
+                                orderId: order._id,
+                                orderNumber: order.orderNumber,
+                                variantId: item.variantId,
+                                quantity: item.quantity,
+                                lineTotal: item.lineTotal,
+                            },
+                            occurredAt: new Date(),
+                        },
+                    ],
+                    { session }
+                );
             }
 
             order.orderStatus = deriveOrderStatus(order.items);

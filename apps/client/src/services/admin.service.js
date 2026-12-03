@@ -65,4 +65,17 @@ export const adminService = {
         });
         return data;
     },
+
+    async listOrders(params = {}) {
+        const cleanParams = Object.fromEntries(
+            Object.entries(params).filter(
+                ([, value]) =>
+                    value !== undefined && value !== null && value !== ""
+            )
+        );
+        const { data } = await api.get("/admin/orders", {
+            params: cleanParams,
+        });
+        return data;
+    },
 };

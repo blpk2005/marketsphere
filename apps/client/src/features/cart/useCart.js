@@ -61,10 +61,29 @@ export const useRemoveCartItem = () => {
     const qc = useQueryClient();
 
     return useMutation({
-        mutationFn: (itemId) => cartService.removeItem(itemId),
-        onSuccess: (updatedCart) => {
+        mutationFn: async (itemId) => {
+            const currentCart = qc.getQueryData(queryKeys.cart.current);
+            const targetItem = (currentCart?.items || []).find(
+                (item) => String(item._id) === String(itemId)
+            );
+            const updatedCart = await cartService.removeItem(itemId);
+            return { updatedCart, targetItem };
+        },
+        onSuccess: ({ updatedCart, targetItem }) => {
             qc.setQueryData(queryKeys.cart.current, updatedCart);
             toast.success("Item removed from cart");
+            const removedProductId =
+                targetItem?.product?._id || targetItem?.product;
+            if (removedProductId) {
+                void analyticsService.trackEvent({
+                    eventType: "cart_remove",
+                    productId: String(removedProductId),
+                    metadata: {
+                        variantId: targetItem.variantId,
+                        quantity: targetItem.quantity,
+                    },
+                });
+            }
         },
         onError: (error) => {
             toast.error(getApiErrorMessage(error, "Could not remove item"));

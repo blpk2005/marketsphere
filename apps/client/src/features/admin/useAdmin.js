@@ -7,10 +7,10 @@ import { productService } from "../../services/product.service.js";
 import { queryKeys } from "../../lib/queryClient.js";
 import { getApiErrorMessage } from "../../lib/api.js";
 
-export const useAdminAnalytics = () => {
+export const useAdminAnalytics = (params = {}) => {
     return useQuery({
-        queryKey: queryKeys.admin.analytics,
-        queryFn: analyticsService.getAdminAnalytics,
+        queryKey: [...queryKeys.admin.analytics, params],
+        queryFn: () => analyticsService.getAdminAnalytics(params),
     });
 };
 
@@ -32,6 +32,13 @@ export const useAdminUsers = (params = {}) => {
     return useQuery({
         queryKey: queryKeys.admin.users(params),
         queryFn: () => adminService.listUsers(params),
+    });
+};
+
+export const useAdminOrders = (params = {}) => {
+    return useQuery({
+        queryKey: queryKeys.admin.orders(params),
+        queryFn: () => adminService.listOrders(params),
     });
 };
 

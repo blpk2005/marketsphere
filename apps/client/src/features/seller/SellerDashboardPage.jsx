@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
     AlertTriangle,
     ArrowRight,
@@ -18,6 +18,7 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
+import { useAuth } from "../../hooks/useAuth.js";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import {
     useSellerAnalytics,
@@ -35,6 +36,7 @@ import { EmptyState } from "../../components/feedback/EmptyState.jsx";
 
 export function SellerDashboardPage() {
     useDocumentTitle("Seller Dashboard");
+    const navigate = useNavigate();
 
     const {
         data: dashboard,
@@ -44,12 +46,17 @@ export function SellerDashboardPage() {
         refetch: refetchDash,
     } = useSellerDashboard();
 
+    const { sellerProfile } = useAuth();
+    const analyticsEnabled = sellerProfile?.plan?.features?.analytics !== false;
     const { data: rejectedData } = useSellerProducts({
         status: "rejected",
         limit: 1,
     });
     const { data: allProductsData } = useSellerProducts({ limit: 50 });
-    const { data: analyticsData } = useSellerAnalytics();
+    const { data: analyticsData } = useSellerAnalytics(
+        {},
+        { enabled: analyticsEnabled }
+    );
 
     if (dashLoading) {
         return (
@@ -232,7 +239,16 @@ export function SellerDashboardPage() {
                         </Link>
                     </CardHeader>
                     <CardContent>
-                        {chartProducts.length === 0 ? (
+                        {!analyticsEnabled ? (
+                            <EmptyState
+                                title={`Store Analytics locked on ${sellerProfile?.plan?.name || "Free"} plan`}
+                                description="Upgrade to Pro or Business to unlock conversion funnels, CTR metrics, and daily trend charts."
+                                actionLabel="Upgrade Plan"
+                                onAction={() =>
+                                    navigate("/seller/subscription")
+                                }
+                            />
+                        ) : chartProducts.length === 0 ? (
                             <EmptyState
                                 title="No engagement events yet"
                                 description="Views, clicks, and cart additions on your listings will appear here."

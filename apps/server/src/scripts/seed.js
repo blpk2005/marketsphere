@@ -260,11 +260,16 @@ const runSeed = async () => {
         );
     }
 
-    const freePlan = plans.Free;
+    const sellerPlanMap = {
+        "tech-hub": plans.Pro,
+        "urban-fashion": plans.Free,
+        "home-essentials": plans.Business,
+    };
     const sellers = {};
 
     for (const sellerDataItem of sellerData) {
         const email = sellerDataItem.email;
+        const assignedPlan = sellerPlanMap[sellerDataItem.slug] || plans.Free;
 
         const password = await bcrypt.hash("SellerDemo123!", 12);
 
@@ -290,7 +295,7 @@ const runSeed = async () => {
                     description: sellerDataItem.description,
                     contactEmail: email,
                     status: "approved",
-                    plan: freePlan._id,
+                    plan: assignedPlan._id,
                 },
             },
             { upsert: true, new: true, runValidators: true }
@@ -300,7 +305,7 @@ const runSeed = async () => {
             { seller: seller._id },
             {
                 $set: {
-                    plan: freePlan._id,
+                    plan: assignedPlan._id,
                     status: "active",
                     startDate: new Date(),
                     autoRenew: false,

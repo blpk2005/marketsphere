@@ -3,7 +3,11 @@ import {
     getSellerOrders,
     updateSellerOrderItemStatus,
 } from "./seller-order.service.js";
-import { adjustSellerInventory } from "./seller-inventory.service.js";
+import {
+    adjustSellerInventory,
+    getSellerInventoryHistory,
+} from "./seller-inventory.service.js";
+import { changeSellerPlan } from "./seller.service.js";
 
 export const dashboard = async (req, res, next) => {
     try {
@@ -98,6 +102,50 @@ export const adjustInventory = async (req, res, next) => {
             success: true,
             message: "Inventory updated successfully.",
             data,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const inventoryHistory = async (req, res, next) => {
+    try {
+        const page = Math.max(1, Number(req.query.page) || 1);
+        const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+
+        const data = await getSellerInventoryHistory(req.seller._id, {
+            page,
+            limit,
+            productId: req.query.productId,
+            changeType: req.query.changeType,
+        });
+
+        res.status(200).json({
+            success: true,
+            data,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const updatePlan = async (req, res, next) => {
+    try {
+        const { planId } = req.body || {};
+
+        if (!planId || typeof planId !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "planId is required.",
+            });
+        }
+
+        const seller = await changeSellerPlan(req.seller._id, planId);
+
+        res.status(200).json({
+            success: true,
+            message: `Switched to ${seller.plan?.name || "new"} plan successfully.`,
+            seller,
         });
     } catch (error) {
         next(error);

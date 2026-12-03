@@ -136,6 +136,10 @@ export function ProductListPage() {
     const handleCategoryChange = (nextCat) => {
         if (nextCat) {
             track({
+                eventType: "category_view",
+                categoryId: nextCat,
+            });
+            track({
                 eventType: "filter_applied",
                 categoryId: nextCat,
             });

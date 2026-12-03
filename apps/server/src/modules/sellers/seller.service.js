@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
-import { User, Seller, SellerPlan, Subscription } from "../index.js";
-import { createError } from "../../utils/appError.js";
+import { User, Seller, Product, SellerPlan, Subscription } from "../index.js";
+import { assertValidObjectId, createError } from "../../utils/appError.js";
 
 const makeSlug = (value) =>
     value
@@ -124,9 +124,11 @@ export const applyAsSeller = async (userId, data) => {
     }
 };
 
+const PLAN_PROJECTION = "name description price billingCycle limits features";
+
 export const getMySellerProfile = async (userId) => {
     const seller = await Seller.findOne({ user: userId })
-        .populate("plan", "name price limits");
+        .populate("plan", PLAN_PROJECTION);
 
     if (!seller) {
         throw createError("Seller profile not found", 404);
@@ -135,10 +137,84 @@ export const getMySellerProfile = async (userId) => {
     return seller;
 };
 
+export const listSellerPlans = async () => {
+    return SellerPlan.find({ isActive: true }).sort({ price: 1 }).lean();
+};
+
+export const changeSellerPlan = async (sellerId, planId) => {
+    assertValidObjectId(planId, "plan ID");
+
+    const plan = await SellerPlan.findOne({
+        _id: planId,
+        isActive: true,
+    });
+
+    if (!plan) {
+        throw createError("Selected seller plan not found", 404);
+    }
+
+    const seller = await Seller.findById(sellerId);
+
+    if (!seller || seller.status !== "approved") {
+        throw createError(
+            "Only approved sellers can change subscription plans",
+            403
+        );
+    }
+
+    if (String(seller.plan) === String(plan._id)) {
+        throw createError(`You are already on the ${plan.name} plan`, 400);
+    }
+
+    const activeProductCount = await Product.countDocuments({
+        seller: seller._id,
+        status: { $ne: "archived" },
+    });
+
+    if (activeProductCount > plan.limits.maxProducts) {
+        throw createError(
+            `Cannot switch to ${plan.name} plan (${plan.limits.maxProducts} max products) while you have ${activeProductCount} non-archived products. Archive some listings first.`,
+            400
+        );
+    }
+
+    const session = await mongoose.startSession();
+    const now = new Date();
+
+    try {
+        await session.withTransaction(async () => {
+            await Subscription.updateMany(
+                { seller: seller._id, status: "active" },
+                { $set: { status: "cancelled", endDate: now } },
+                { session }
+            );
+
+            await Subscription.create(
+                [
+                    {
+                        seller: seller._id,
+                        plan: plan._id,
+                        status: "active",
+                        startDate: now,
+                    },
+                ],
+                { session }
+            );
+
+            seller.plan = plan._id;
+            await seller.save({ session });
+        });
+
+        return Seller.findById(seller._id).populate("plan", PLAN_PROJECTION);
+    } finally {
+        await session.endSession();
+    }
+};
+
 export const updateMySellerProfile = async (userId, data) => {
     const seller = await Seller.findOne({ user: userId }).populate(
         "plan",
-        "name price limits"
+        PLAN_PROJECTION
     );
 
     if (!seller) {

@@ -4,6 +4,13 @@ import {
     getAnalyticsSessionId,
 } from "../lib/utils.js";
 
+const cleanParams = (params = {}) =>
+    Object.fromEntries(
+        Object.entries(params).filter(
+            ([, value]) => value !== undefined && value !== null && value !== ""
+        )
+    );
+
 export const analyticsService = {
     /**
      * Non-blocking event ingestion matching POST /api/analytics/events.
@@ -37,13 +44,17 @@ export const analyticsService = {
         }
     },
 
-    async getSellerAnalytics() {
-        const { data } = await api.get("/seller/analytics");
+    async getSellerAnalytics(params = {}) {
+        const { data } = await api.get("/seller/analytics", {
+            params: cleanParams(params),
+        });
         return data.data;
     },
 
-    async getAdminAnalytics() {
-        const { data } = await api.get("/admin/analytics");
+    async getAdminAnalytics(params = {}) {
+        const { data } = await api.get("/admin/analytics", {
+            params: cleanParams(params),
+        });
         return data.data;
     },
 };

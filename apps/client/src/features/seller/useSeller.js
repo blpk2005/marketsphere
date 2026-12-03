@@ -184,6 +184,9 @@ export const useAdjustInventory = () => {
         onSuccess: (data) => {
             void qc.invalidateQueries({ queryKey: ["products", "mine"] });
             void qc.invalidateQueries({ queryKey: queryKeys.seller.dashboard });
+            void qc.invalidateQueries({
+                queryKey: ["seller", "inventory-history"],
+            });
             toast.success(data.message || "Inventory adjusted");
         },
         onError: (error) => {
@@ -238,6 +241,9 @@ export const useUpdateFulfillmentStatus = () => {
             });
             void qc.invalidateQueries({ queryKey: queryKeys.seller.dashboard });
             void qc.invalidateQueries({ queryKey: ["products", "mine"] });
+            void qc.invalidateQueries({
+                queryKey: ["seller", "inventory-history"],
+            });
             void qc.invalidateQueries({ queryKey: queryKeys.seller.analytics });
             toast.success(data.message || "Fulfillment status updated");
         },
@@ -252,9 +258,47 @@ export const useUpdateFulfillmentStatus = () => {
     });
 };
 
-export const useSellerAnalytics = () => {
+export const useSellerInventoryHistory = (params = {}, options = {}) => {
     return useQuery({
-        queryKey: queryKeys.seller.analytics,
-        queryFn: analyticsService.getSellerAnalytics,
+        queryKey: queryKeys.seller.inventoryHistory(params),
+        queryFn: () => sellerPortalService.getInventoryHistory(params),
+        ...options,
+    });
+};
+
+export const useSellerAnalytics = (params = {}, options = {}) => {
+    return useQuery({
+        queryKey: [...queryKeys.seller.analytics, params],
+        queryFn: () => analyticsService.getSellerAnalytics(params),
+        ...options,
+    });
+};
+
+export const useSellerPlans = () => {
+    return useQuery({
+        queryKey: queryKeys.seller.plans,
+        queryFn: sellerService.listPlans,
+    });
+};
+
+export const useChangeSellerPlan = () => {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: (planId) => sellerPortalService.changePlan(planId),
+        onSuccess: (data) => {
+            if (data?.seller) {
+                qc.setQueryData(queryKeys.seller.me, data.seller);
+            }
+            void qc.invalidateQueries({ queryKey: queryKeys.seller.me });
+            void qc.invalidateQueries({ queryKey: queryKeys.seller.analytics });
+            void qc.invalidateQueries({ queryKey: queryKeys.seller.dashboard });
+            toast.success(data.message || "Subscription plan updated");
+        },
+        onError: (error) => {
+            toast.error(
+                getApiErrorMessage(error, "Could not update subscription plan")
+            );
+        },
     });
 };

@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { z } from "zod";
-import { Seller, User, Product, Category } from "../index.js";
+import { Seller, User, Product, Category, Order } from "../index.js";
 import { assertValidObjectId, createError } from "../../utils/appError.js";
 
 const reviewSellerSchema = z.object({
@@ -412,6 +412,70 @@ export const reviewProduct = async (req, res, next) => {
             success: true,
             message: `Product ${action}d successfully`,
             product,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const ORDER_STATUS_VALUES = [
+    "confirmed",
+    "processing",
+    "shipped",
+    "delivered",
+    "partially_cancelled",
+    "cancelled",
+];
+
+const PAYMENT_STATUS_VALUES = ["pending", "paid", "failed", "refunded"];
+
+export const listOrders = async (req, res, next) => {
+    try {
+        const { page, limit, skip } = parsePagination(req.query);
+        const filter = {};
+
+        if (
+            typeof req.query.orderStatus === "string" &&
+            ORDER_STATUS_VALUES.includes(req.query.orderStatus)
+        ) {
+            filter.orderStatus = req.query.orderStatus;
+        }
+
+        if (
+            typeof req.query.paymentStatus === "string" &&
+            PAYMENT_STATUS_VALUES.includes(req.query.paymentStatus)
+        ) {
+            filter.paymentStatus = req.query.paymentStatus;
+        }
+
+        if (typeof req.query.search === "string" && req.query.search.trim()) {
+            const escaped = req.query.search
+                .trim()
+                .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            filter.orderNumber = new RegExp(escaped, "i");
+        }
+
+        const [orders, total] = await Promise.all([
+            Order.find(filter)
+                .select("-idempotencyKey")
+                .populate("buyer", "name email")
+                .populate("items.seller", "storeName slug")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+            Order.countDocuments(filter),
+        ]);
+
+        res.json({
+            success: true,
+            orders,
+            pagination: {
+                total,
+                page,
+                limit,
+                totalPages: Math.ceil(total / limit) || 1,
+            },
         });
     } catch (error) {
         next(error);
