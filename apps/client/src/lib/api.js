@@ -1,8 +1,29 @@
 import axios from "axios";
 
-const API_BASE_URL =
-    import.meta.env?.VITE_API_URL ||
-    (import.meta.env?.PROD ? "/api" : "http://localhost:5001/api");
+export const resolveApiBaseUrl = (
+    configuredUrl = import.meta.env?.VITE_API_URL,
+    isProd = Boolean(import.meta.env?.PROD),
+    hostname = typeof window !== "undefined" ? window.location.hostname : ""
+) => {
+    const trimmed = configuredUrl?.trim();
+    const isLocalHost =
+        !hostname || hostname === "localhost" || hostname === "127.0.0.1";
+
+    if (!isLocalHost) {
+        if (
+            !trimmed ||
+            trimmed.includes("localhost") ||
+            trimmed.includes("127.0.0.1")
+        ) {
+            return "/api";
+        }
+        return trimmed;
+    }
+
+    return trimmed || (isProd ? "/api" : "http://localhost:5001/api");
+};
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 export const UNAUTHORIZED_EVENT = "marketsphere:unauthorized";
 

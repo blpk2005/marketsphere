@@ -5,6 +5,7 @@ import {
     api,
     getApiErrorMessage,
     getApiFieldErrors,
+    resolveApiBaseUrl,
 } from "../src/lib/api.js";
 import {
     createIdempotencyKey,
@@ -32,6 +33,33 @@ describe("Client Axios & Error Helpers", () => {
         assert.equal(
             api.defaults.headers["X-Requested-With"],
             "XMLHttpRequest"
+        );
+    });
+
+    it("resolves /api on deployed hosts even if VITE_API_URL points to localhost", () => {
+        assert.equal(
+            resolveApiBaseUrl(
+                "http://localhost:5001/api",
+                true,
+                "marketsphere-28hs.onrender.com"
+            ),
+            "/api"
+        );
+        assert.equal(
+            resolveApiBaseUrl(
+                "http://localhost:5001/api",
+                false,
+                "localhost"
+            ),
+            "http://localhost:5001/api"
+        );
+        assert.equal(
+            resolveApiBaseUrl(
+                "https://api.example.com/api",
+                true,
+                "shop.example.com"
+            ),
+            "https://api.example.com/api"
         );
     });
 

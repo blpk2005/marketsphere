@@ -35,6 +35,8 @@ app.set("trust proxy", 1);
 // Security
 app.use(
     helmet({
+        crossOriginEmbedderPolicy: false,
+        crossOriginResourcePolicy: { policy: "cross-origin" },
         contentSecurityPolicy: {
             directives: {
                 defaultSrc: ["'self'"],
@@ -45,8 +47,9 @@ app.use(
                     "https://fonts.googleapis.com",
                 ],
                 fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
-                imgSrc: ["'self'", "data:", "blob:", "https:"],
-                connectSrc: ["'self'", "https:"],
+                imgSrc: ["'self'", "data:", "blob:", "https:", "http:"],
+                connectSrc: ["'self'", "https:", "http:"],
+                upgradeInsecureRequests: null,
             },
         },
     })
