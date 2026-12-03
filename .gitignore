@@ -11,4 +11,4 @@ passwords.txt
 *cookies*.txt
 **/*cookies*.txt
 .test-cookies/
-server/tests/
+apps/server/tests/

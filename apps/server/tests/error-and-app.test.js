@@ -39,8 +39,8 @@ const invokeApp = ({ method = "GET", url = "/", body = undefined, headers = {} }
             body === undefined
                 ? null
                 : typeof body === "string"
-                  ? body
-                  : JSON.stringify(body);
+                    ? body
+                    : JSON.stringify(body);
 
         const req = Readable.from(rawBody ? [Buffer.from(rawBody)] : []);
         req.method = method;
@@ -49,9 +49,9 @@ const invokeApp = ({ method = "GET", url = "/", body = undefined, headers = {} }
         req.headers = {
             ...(rawBody
                 ? {
-                      "content-type": "application/json",
-                      "content-length": String(Buffer.byteLength(rawBody)),
-                  }
+                    "content-type": "application/json",
+                    "content-length": String(Buffer.byteLength(rawBody)),
+                }
                 : {}),
             ...headers,
         };
@@ -127,7 +127,7 @@ describe("errorMiddleware and notFoundMiddleware", () => {
         const err = new Error("Order item not found");
         err.statusCode = 404;
 
-        errorMiddleware(err, {}, res, () => {});
+        errorMiddleware(err, {}, res, () => { });
 
         assert.equal(res.statusCode, 404);
         assert.deepEqual(res.body, {
@@ -142,7 +142,7 @@ describe("errorMiddleware and notFoundMiddleware", () => {
             { name: "CastError", path: "_id" },
             {},
             castRes,
-            () => {}
+            () => { }
         );
         assert.equal(castRes.statusCode, 400);
         assert.equal(castRes.body.message, "Invalid _id");
@@ -155,13 +155,13 @@ describe("errorMiddleware and notFoundMiddleware", () => {
             },
             {},
             valRes,
-            () => {}
+            () => { }
         );
         assert.equal(valRes.statusCode, 400);
         assert.deepEqual(valRes.body.errors, { name: "Name is required" });
 
         const dupRes = createMockRes();
-        errorMiddleware({ code: 11000 }, {}, dupRes, () => {});
+        errorMiddleware({ code: 11000 }, {}, dupRes, () => { });
         assert.equal(dupRes.statusCode, 409);
     });
 
