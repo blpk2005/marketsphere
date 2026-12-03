@@ -147,13 +147,13 @@ export function StorefrontLayout() {
 
             {/* Sticky Main Header */}
             <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md">
-                <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-6 sm:px-6 lg:px-8">
+                <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-3 sm:gap-6 sm:px-6 lg:px-8">
                     <button
                         type="button"
                         onClick={() => setMobileMenuOpen((prev) => !prev)}
                         aria-expanded={mobileMenuOpen}
                         aria-label="Toggle navigation menu"
-                        className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+                        className="shrink-0 rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 sm:p-2 lg:hidden"
                     >
                         {mobileMenuOpen ? (
                             <X className="h-5 w-5" aria-hidden="true" />
@@ -224,13 +224,13 @@ export function StorefrontLayout() {
                     </search>
 
                     {/* Right Actions */}
-                    <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5">
+                    <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2.5">
                         {(!isAuthenticated || isBuyer) && (
                             <>
                                 <Link
                                     to="/wishlist"
                                     aria-label={`Wishlist (${wishlistCount} items)`}
-                                    className="relative inline-flex h-10 items-center gap-2 rounded-xl px-3 text-base font-medium text-slate-700 hover:bg-slate-100"
+                                    className="relative inline-flex h-9 items-center gap-2 rounded-xl px-2 text-base font-medium text-slate-700 hover:bg-slate-100 sm:h-10 sm:px-3"
                                 >
                                     <Heart className="h-5 w-5" aria-hidden="true" />
                                     <span className="hidden xl:inline">Wishlist</span>
@@ -244,7 +244,7 @@ export function StorefrontLayout() {
                                 <Link
                                     to="/cart"
                                     aria-label={`Cart (${cartItemCount} items)`}
-                                    className="relative inline-flex h-10 items-center gap-2 rounded-xl px-3 text-base font-medium text-slate-700 hover:bg-slate-100"
+                                    className="relative inline-flex h-9 items-center gap-2 rounded-xl px-2 text-base font-medium text-slate-700 hover:bg-slate-100 sm:h-10 sm:px-3"
                                 >
                                     <ShoppingCart
                                         className="h-5 w-5"
@@ -379,13 +379,13 @@ export function StorefrontLayout() {
                                 </div>
                             </Dropdown>
                         ) : (
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5 sm:gap-2">
                                 <Link to="/login">
-                                    <Button variant="ghost" size="md">
+                                    <Button variant="ghost" size="sm" className="sm:h-10 sm:px-4 sm:text-sm">
                                         Sign in
                                     </Button>
                                 </Link>
-                                <Link to="/register">
+                                <Link to="/register" className="hidden sm:inline-flex">
                                     <Button size="md">Create account</Button>
                                 </Link>
                             </div>
@@ -519,6 +519,33 @@ export function StorefrontLayout() {
                                     >
                                         Sell on MarketSphere
                                     </Link>
+                                )}
+                                {!isAuthenticated && (
+                                    <div className="mt-2 grid grid-cols-2 gap-2 pt-2">
+                                        <Link
+                                            to="/login"
+                                            onClick={() =>
+                                                setMobileMenuOpen(false)
+                                            }
+                                        >
+                                            <Button
+                                                variant="outline"
+                                                className="w-full"
+                                            >
+                                                Sign in
+                                            </Button>
+                                        </Link>
+                                        <Link
+                                            to="/register"
+                                            onClick={() =>
+                                                setMobileMenuOpen(false)
+                                            }
+                                        >
+                                            <Button className="w-full">
+                                                Create account
+                                            </Button>
+                                        </Link>
+                                    </div>
                                 )}
                             </div>
                         </div>

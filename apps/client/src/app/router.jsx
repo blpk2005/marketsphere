@@ -43,11 +43,18 @@ export const router = createBrowserRouter([
             },
         ],
     },
-    {
-        element: <StorefrontLayout />,
-        children: [
-            { path: "/", element: <HomePage /> },
-            { path: "/products", element: <ProductListPage /> },
+        {
+            element: <StorefrontLayout />,
+            children: [
+                { path: "/", element: <HomePage /> },
+                { path: "/index.html", element: <Navigate to="/" replace /> },
+                { path: "/home", element: <Navigate to="/" replace /> },
+                { path: "/shop", element: <Navigate to="/products" replace /> },
+                {
+                    path: "/categories",
+                    element: <Navigate to="/products" replace />,
+                },
+                { path: "/products", element: <ProductListPage /> },
             {
                 path: "/products/slug/:slug",
                 element: <ProductDetailPage bySlug />,
@@ -136,7 +143,6 @@ export const router = createBrowserRouter([
                 ],
             },
             { path: "/unauthorized", element: <UnauthorizedPage /> },
-            { path: "*", element: <NotFoundPage /> },
         ],
     },
     {
@@ -336,6 +342,10 @@ export const router = createBrowserRouter([
                 ],
             },
         ],
+    },
+    {
+        element: <StorefrontLayout />,
+        children: [{ path: "*", element: <NotFoundPage /> }],
     },
         ],
     },
