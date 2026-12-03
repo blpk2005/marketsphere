@@ -1,5 +1,16 @@
-import { registerSchema, loginSchema } from "./auth.validation.js";
-import { registerUser, loginUser } from "./auth.service.js";
+import {
+    registerSchema,
+    loginSchema,
+    forgotPasswordSchema,
+    resetPasswordSchema,
+} from "./auth.validation.js";
+import {
+    registerUser,
+    loginUser,
+    requestPasswordReset,
+    resetPasswordWithToken,
+} from "./auth.service.js";
+import { getAllowedOrigins } from "../../middleware/csrf.middleware.js";
 
 const cookieOptions = () => {
     const isProduction = process.env.NODE_ENV === "production";
@@ -91,4 +102,74 @@ export const getCurrentUser = (req, res) => {
             isEmailVerified,
         },
     });
+};
+
+const resolveClientBaseUrl = (req) => {
+    const allowed = getAllowedOrigins();
+    const requestOrigin = req.get("origin")?.replace(/\/$/, "");
+    const host = req.get("host");
+    const sameOrigin = host ? `${req.protocol}://${host}` : "";
+
+    if (
+        requestOrigin &&
+        (allowed.includes(requestOrigin) || requestOrigin === sameOrigin)
+    ) {
+        return requestOrigin;
+    }
+
+    if (sameOrigin && !sameOrigin.includes("localhost")) {
+        return sameOrigin;
+    }
+
+    return (
+        process.env.RENDER_EXTERNAL_URL?.replace(/\/$/, "") ||
+        allowed[0] ||
+        "http://localhost:5173"
+    );
+};
+
+export const forgotPassword = async (req, res, next) => {
+    try {
+        const validation = forgotPasswordSchema.safeParse(req.body || {});
+        if (!validation.success) {
+            return res.status(400).json({
+                success: false,
+                message: "Enter a valid email address",
+                errors: validation.error.flatten(),
+            });
+        }
+
+        const result = await requestPasswordReset(validation.data.email, {
+            baseUrl: resolveClientBaseUrl(req),
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: result.message,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const resetPassword = async (req, res, next) => {
+    try {
+        const validation = resetPasswordSchema.safeParse(req.body || {});
+        if (!validation.success) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid password reset details",
+                errors: validation.error.flatten(),
+            });
+        }
+
+        const result = await resetPasswordWithToken(validation.data);
+
+        return res.status(200).json({
+            success: true,
+            message: result.message,
+        });
+    } catch (error) {
+        next(error);
+    }
 };

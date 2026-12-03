@@ -41,6 +41,22 @@ export const router = createBrowserRouter([
                     </RouteSuspense>
                 ),
             },
+            {
+                path: "/forgot-password",
+                element: (
+                    <RouteSuspense>
+                        <pages.ForgotPasswordPage />
+                    </RouteSuspense>
+                ),
+            },
+            {
+                path: "/reset-password",
+                element: (
+                    <RouteSuspense>
+                        <pages.ResetPasswordPage />
+                    </RouteSuspense>
+                ),
+            },
         ],
     },
         {

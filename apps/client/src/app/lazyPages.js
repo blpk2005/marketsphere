@@ -10,6 +10,16 @@ export const RegisterPage = lazy(() =>
         default: m.RegisterPage,
     }))
 );
+export const ForgotPasswordPage = lazy(() =>
+    import("../features/auth/ForgotPasswordPage.jsx").then((m) => ({
+        default: m.ForgotPasswordPage,
+    }))
+);
+export const ResetPasswordPage = lazy(() =>
+    import("../features/auth/ResetPasswordPage.jsx").then((m) => ({
+        default: m.ResetPasswordPage,
+    }))
+);
 export const AccountPage = lazy(() =>
     import("../features/buyer/AccountPage.jsx").then((m) => ({
         default: m.AccountPage,

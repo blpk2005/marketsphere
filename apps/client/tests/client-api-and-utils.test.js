@@ -280,4 +280,26 @@ describe("Client API Service Contracts", () => {
         assert.equal(calls[1].url, "/categories/cat-1/review");
         assert.deepEqual(calls[1].body, { action: "approve" });
     });
+
+    it("calls forgot-password and reset-password auth endpoints", async (t) => {
+        const calls = [];
+        t.mock.method(api, "post", async (url, body) => {
+            calls.push({ url, body });
+            return { data: { success: true, message: "OK" } };
+        });
+
+        await authService.forgotPassword("buyer@example.com");
+        await authService.resetPassword({
+            token: "abc123tokenvalue",
+            password: "NewPassword123!",
+        });
+
+        assert.equal(calls[0].url, "/auth/forgot-password");
+        assert.deepEqual(calls[0].body, { email: "buyer@example.com" });
+        assert.equal(calls[1].url, "/auth/reset-password");
+        assert.deepEqual(calls[1].body, {
+            token: "abc123tokenvalue",
+            password: "NewPassword123!",
+        });
+    });
 });

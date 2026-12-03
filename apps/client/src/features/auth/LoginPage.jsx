@@ -106,6 +106,15 @@ export function LoginPage() {
                                 {...register("password")}
                             />
 
+                            <div className="flex justify-end">
+                                <Link
+                                    to="/forgot-password"
+                                    className="text-xs font-medium text-blue-600 hover:text-blue-700"
+                                >
+                                    Forgot password?
+                                </Link>
+                            </div>
+
                             <Button
                                 type="submit"
                                 isLoading={isSubmitting}
