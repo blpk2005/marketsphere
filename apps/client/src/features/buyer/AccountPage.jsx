@@ -30,9 +30,9 @@ export function AccountPage() {
     const navigate = useNavigate();
 
     const handleLogout = async () => {
+        navigate("/", { replace: true });
         await logout();
         toast.success("Signed out successfully");
-        navigate("/");
     };
 
     return (
@@ -70,8 +70,7 @@ export function AccountPage() {
                         Profile Information
                     </CardTitle>
                     <CardDescription>
-                        Loaded from your authenticated session (`/api/auth/me`).
-                        Profile editing is not exposed by the backend.
+                        Your registered account details
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-4 sm:grid-cols-2">

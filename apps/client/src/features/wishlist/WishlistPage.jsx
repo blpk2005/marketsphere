@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Heart, ShoppingCart, Store, Trash2 } from "lucide-react";
+import { Heart, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import { useToggleWishlist, useWishlist } from "./useWishlist.js";
@@ -7,6 +7,7 @@ import { useAddToCart } from "../cart/useCart.js";
 import { formatCurrency } from "../../lib/utils.js";
 import { getApiErrorMessage } from "../../lib/api.js";
 import { ProductImage } from "../../components/common/ProductImage.jsx";
+import { StoreLogo } from "../../components/common/StoreLogo.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Badge } from "../../components/ui/Badge.jsx";
 import { ProductCardSkeleton } from "../../components/feedback/Skeleton.jsx";
@@ -126,12 +127,17 @@ export function WishlistPage() {
 
                                 <div className="flex flex-1 flex-col p-4">
                                     {product.seller?.storeName && (
-                                        <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                                            <Store
-                                                className="h-3 w-3"
-                                                aria-hidden="true"
+                                        <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                                            <StoreLogo
+                                                logo={product.seller.logo}
+                                                storeName={
+                                                    product.seller.storeName
+                                                }
+                                                size="xs"
                                             />
-                                            {product.seller.storeName}
+                                            <span className="truncate">
+                                                {product.seller.storeName}
+                                            </span>
                                         </span>
                                     )}
                                     <Link

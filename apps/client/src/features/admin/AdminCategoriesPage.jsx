@@ -2,15 +2,27 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Edit3, FolderTree, Info, Plus, Power } from "lucide-react";
+import {
+    Check,
+    Edit3,
+    FolderTree,
+    Plus,
+    Power,
+    Trash2,
+    X,
+} from "lucide-react";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import {
     useAdminCategories,
     useCreateCategory,
+    useReviewCategory,
     useUpdateCategory,
 } from "./useAdmin.js";
+import { uploadService } from "../../services/upload.service.js";
 import { getApiErrorMessage, getApiFieldErrors } from "../../lib/api.js";
 import { ProductImage } from "../../components/common/ProductImage.jsx";
+import { ImageDropzone } from "../../components/common/ImageDropzone.jsx";
+import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/Card.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Input } from "../../components/ui/Input.jsx";
 import { Select } from "../../components/ui/Select.jsx";
@@ -53,6 +65,7 @@ export function AdminCategoriesPage() {
         useAdminCategories();
     const createMutation = useCreateCategory();
     const updateMutation = useUpdateCategory();
+    const reviewMutation = useReviewCategory();
 
     const [modalOpen, setModalOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState(null);
@@ -64,6 +77,8 @@ export function AdminCategoriesPage() {
         handleSubmit,
         reset,
         setError,
+        setValue,
+        watch,
         formState: { errors },
     } = useForm({
         resolver: zodResolver(categorySchema),
@@ -77,7 +92,14 @@ export function AdminCategoriesPage() {
         },
     });
 
+    const imageUrl = watch("image");
     const categoryMap = new Map(categories.map((c) => [c._id, c.name]));
+    const pendingCategories = categories.filter(
+        (c) => c.approvalStatus === "pending"
+    );
+    const managedCategories = categories.filter(
+        (c) => c.approvalStatus !== "pending"
+    );
 
     const openCreate = () => {
         setEditingCategory(null);
@@ -162,6 +184,85 @@ export function AdminCategoriesPage() {
                 </Button>
             </div>
 
+            {pendingCategories.length > 0 && (
+                <Card className="border-amber-200 bg-amber-50/50">
+                    <CardHeader>
+                        <CardTitle className="text-base text-amber-950">
+                            Seller-Requested New Categories (
+                            {pendingCategories.length})
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="divide-y divide-amber-200/70">
+                        {pendingCategories.map((cat) => (
+                            <div
+                                key={cat._id}
+                                className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                            >
+                                <div>
+                                    <p className="font-semibold text-slate-900">
+                                        {cat.name}
+                                    </p>
+                                    <p className="text-xs text-slate-600">
+                                        Requested by{" "}
+                                        <strong>
+                                            {cat.requestedBy?.storeName ||
+                                                "Seller"}
+                                        </strong>{" "}
+                                        · Slug: <code>{cat.slug}</code>
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => openEdit(cat)}
+                                    >
+                                        <Edit3
+                                            className="h-3.5 w-3.5"
+                                            aria-hidden="true"
+                                        />
+                                        Edit / Add Image
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        disabled={reviewMutation.isPending}
+                                        onClick={() =>
+                                            reviewMutation.mutate({
+                                                id: cat._id,
+                                                action: "approve",
+                                            })
+                                        }
+                                    >
+                                        <Check
+                                            className="h-3.5 w-3.5"
+                                            aria-hidden="true"
+                                        />
+                                        Approve
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="danger"
+                                        disabled={reviewMutation.isPending}
+                                        onClick={() =>
+                                            reviewMutation.mutate({
+                                                id: cat._id,
+                                                action: "reject",
+                                            })
+                                        }
+                                    >
+                                        <X
+                                            className="h-3.5 w-3.5"
+                                            aria-hidden="true"
+                                        />
+                                        Reject
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+            )}
+
             {isLoading ? (
                 <TableSkeleton rows={5} columns={5} />
             ) : isError ? (
@@ -170,7 +271,7 @@ export function AdminCategoriesPage() {
                     message={getApiErrorMessage(error)}
                     onRetry={refetch}
                 />
-            ) : categories.length === 0 ? (
+            ) : managedCategories.length === 0 ? (
                 <EmptyState
                     icon={FolderTree}
                     title="No categories found"
@@ -191,7 +292,7 @@ export function AdminCategoriesPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {categories.map((cat) => (
+                        {managedCategories.map((cat) => (
                             <TableRow key={cat._id}>
                                 <TableCell>
                                     <div className="flex items-center gap-3">
@@ -268,18 +369,6 @@ export function AdminCategoriesPage() {
                 </Table>
             )}
 
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-                <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                />
-                <p>
-                    Categories are deactivated via <code>isActive: false</code>{" "}
-                    (<code>PATCH /api/categories/:id</code>); hard deletion is
-                    not exposed by the backend.
-                </p>
-            </div>
-
             <Modal
                 isOpen={modalOpen}
                 onClose={() => setModalOpen(false)}
@@ -314,12 +403,58 @@ export function AdminCategoriesPage() {
                         {...register("description")}
                     />
 
-                    <Input
-                        label="Image URL"
-                        placeholder="https://..."
-                        error={errors.image?.message}
-                        {...register("image")}
-                    />
+                    <div className="space-y-3">
+                        <p className="text-sm font-medium text-slate-700">
+                            Category background image
+                        </p>
+                        {imageUrl && (
+                            <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-900">
+                                <img
+                                    src={imageUrl}
+                                    alt="Category background preview"
+                                    className="h-28 w-full object-cover opacity-85"
+                                />
+                                <Button
+                                    type="button"
+                                    variant="danger"
+                                    size="icon"
+                                    aria-label="Remove category image"
+                                    onClick={() =>
+                                        setValue("image", "", {
+                                            shouldValidate: true,
+                                        })
+                                    }
+                                    className="absolute right-2 top-2"
+                                >
+                                    <Trash2
+                                        className="h-4 w-4"
+                                        aria-hidden="true"
+                                    />
+                                </Button>
+                            </div>
+                        )}
+                        <ImageDropzone
+                            label="Drag & drop a category background image, or browse"
+                            hint="Uploaded to Cloudinary (JPG, PNG, WEBP, AVIF, GIF · max 5 MB)."
+                            multiple={false}
+                            maxFiles={1}
+                            onFilesSelected={async ([file], onProgress) => {
+                                const uploaded =
+                                    await uploadService.uploadCategoryImage(
+                                        file,
+                                        { onProgress }
+                                    );
+                                setValue("image", uploaded.url, {
+                                    shouldValidate: true,
+                                });
+                            }}
+                        />
+                        {errors.image?.message && (
+                            <p role="alert" className="text-xs text-red-600">
+                                {errors.image.message}
+                            </p>
+                        )}
+                    </div>
 
                     <Select
                         label="Parent Category"

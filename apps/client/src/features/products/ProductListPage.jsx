@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
     ChevronLeft,
@@ -38,11 +38,18 @@ export function ProductListPage() {
     const sort = searchParams.get("sort") || "newest";
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
 
-    // Local draft inputs for price & search before applying
+    // Local draft inputs synced with URL search params
     const [draftSearch, setDraftSearch] = useState(search);
     const [draftMinPrice, setDraftMinPrice] = useState(minPrice);
     const [draftMaxPrice, setDraftMaxPrice] = useState(maxPrice);
     const [priceError, setPriceError] = useState("");
+
+    useEffect(() => {
+        setDraftSearch(search);
+        setDraftMinPrice(minPrice);
+        setDraftMaxPrice(maxPrice);
+        setPriceError("");
+    }, [search, minPrice, maxPrice]);
 
     const { data: categories = [] } = useCategories();
 

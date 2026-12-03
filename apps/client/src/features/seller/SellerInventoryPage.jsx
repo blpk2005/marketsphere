@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Boxes, Info, Minus, Plus } from "lucide-react";
+import { Boxes, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import { useAdjustInventory, useSellerProducts } from "./useSeller.js";
@@ -238,21 +238,6 @@ export function SellerInventoryPage() {
                     )}
                 </>
             )}
-
-            {/* Missing History API Notice */}
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-                <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                />
-                <p>
-                    Inventory adjustments are recorded in the backend{" "}
-                    <code>InventoryHistory</code> collection during sales,
-                    cancellations, and manual updates, but no{" "}
-                    <code>GET /api/seller/inventory/history</code> endpoint is
-                    exposed yet to list past adjustment logs.
-                </p>
-            </div>
 
             <Modal
                 isOpen={Boolean(selectedVariant)}

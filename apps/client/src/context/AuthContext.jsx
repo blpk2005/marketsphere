@@ -76,8 +76,21 @@ export function AuthProvider({ children }) {
 
     const login = async (credentials) => {
         const data = await authService.login(credentials);
+        qc.removeQueries({ queryKey: queryKeys.cart.current });
+        qc.removeQueries({ queryKey: queryKeys.wishlist.current });
+        qc.removeQueries({ queryKey: ["orders"] });
+        qc.removeQueries({ queryKey: ["seller"] });
+        qc.removeQueries({ queryKey: ["admin"] });
+        if (data?.user) {
+            qc.setQueryData(queryKeys.auth.me, data.user);
+        }
         await qc.invalidateQueries({ queryKey: queryKeys.auth.me });
-        await qc.invalidateQueries({ queryKey: queryKeys.seller.me });
+        if (
+            data?.user?.role === "buyer" ||
+            data?.user?.role === "seller"
+        ) {
+            await qc.invalidateQueries({ queryKey: queryKeys.seller.me });
+        }
         return data;
     };
 

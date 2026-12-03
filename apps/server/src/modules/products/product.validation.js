@@ -18,9 +18,21 @@ const hasUniqueVariantSkus = (variants) => {
     return new Set(skus).size === skus.length;
 };
 
-export const createProductSchema = z.object({
+const objectIdSchema = z
+    .string()
+    .regex(/^[a-f\d]{24}$/i, "Invalid category ID");
+
+const baseProductSchema = z.object({
     name: z.string().trim().min(2).max(150),
-    category: z.string().regex(/^[a-f\d]{24}$/i, "Invalid category ID"),
+    category: objectIdSchema.optional(),
+    categories: z.array(objectIdSchema).max(10).optional(),
+    customCategoryName: z
+        .string()
+        .trim()
+        .min(2, "Custom category name must be at least 2 characters")
+        .max(80, "Custom category name cannot exceed 80 characters")
+        .optional()
+        .or(z.literal("")),
     description: z.string().trim().min(10).max(5000),
     brand: z.string().trim().max(100).optional().default(""),
     images: z
@@ -42,7 +54,24 @@ export const createProductSchema = z.object({
         ),
 });
 
-export const updateProductSchema = createProductSchema
+export const createProductSchema = baseProductSchema.superRefine(
+    (data, ctx) => {
+        const hasCategory =
+            Boolean(data.category) ||
+            (Array.isArray(data.categories) && data.categories.length > 0) ||
+            Boolean(data.customCategoryName?.trim());
+        if (!hasCategory) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["categories"],
+                message:
+                    "Select at least one category or enter a custom category name",
+            });
+        }
+    }
+);
+
+export const updateProductSchema = baseProductSchema
     .partial()
     .refine(
         (data) => Object.keys(data).length > 0,

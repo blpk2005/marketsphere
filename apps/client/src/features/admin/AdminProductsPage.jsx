@@ -150,7 +150,20 @@ export function AdminProductsPage() {
                                             {product.seller?.storeName || "—"}
                                         </TableCell>
                                         <TableCell className="text-slate-600">
-                                            {product.category?.name || "—"}
+                                            {(product.categories?.length
+                                                ? product.categories
+                                                : product.category
+                                                  ? [product.category]
+                                                  : []
+                                            )
+                                                .map((cat) =>
+                                                    cat?.approvalStatus ===
+                                                    "pending"
+                                                        ? `${cat.name} (New)`
+                                                        : cat?.name
+                                                )
+                                                .filter(Boolean)
+                                                .join(", ") || "—"}
                                         </TableCell>
                                         <TableCell className="font-semibold text-slate-900">
                                             {formatCurrency(minPrice)}

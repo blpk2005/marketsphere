@@ -134,7 +134,7 @@ const orderSchema = new mongoose.Schema(
 
         paymentMethod: {
             type: String,
-            enum: ["simulated"],
+            enum: ["simulated", "cod"],
             default: "simulated",
         },
 

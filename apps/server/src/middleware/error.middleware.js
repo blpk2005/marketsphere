@@ -47,6 +47,19 @@ export const errorMiddleware = (err, req, res, _next) => {
         });
     }
 
+    if (err?.name === "MulterError") {
+        let message = err.message || "Invalid file upload";
+        if (err.code === "LIMIT_FILE_SIZE") {
+            message = "Each image must be 5 MB or smaller";
+        } else if (err.code === "LIMIT_FILE_COUNT") {
+            message = "You can upload up to 10 images at a time";
+        }
+        return res.status(400).json({
+            success: false,
+            message,
+        });
+    }
+
     const status = err?.status || err?.statusCode || 500;
     const isProduction = process.env.NODE_ENV === "production";
 

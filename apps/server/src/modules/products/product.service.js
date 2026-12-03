@@ -109,19 +109,104 @@ const validateSubscriptionLimit = async (seller, imageCount) => {
     }
 };
 
-const validateCategory = async (categoryId) => {
-    assertValidObjectId(categoryId, "category ID");
+const validateCategoriesAndResolve = async ({
+    category,
+    categories,
+    customCategoryName,
+    sellerId,
+    allowCategoryIds = [],
+}) => {
+    const rawIds = [
+        ...(Array.isArray(categories) ? categories : []),
+        ...(category ? [category] : []),
+    ];
 
-    const category = await Category.findOne({
-        _id: categoryId,
-        isActive: true,
-    });
-
-    if (!category) {
-        throw createError("Category not found or inactive", 404);
+    const uniqueIds = [];
+    const seen = new Set();
+    for (const rawId of rawIds) {
+        const idStr = String(rawId || "").trim();
+        if (!idStr || seen.has(idStr)) continue;
+        assertValidObjectId(idStr, "category ID");
+        seen.add(idStr);
+        uniqueIds.push(idStr);
     }
 
-    return category;
+    let foundCategories = [];
+    if (uniqueIds.length > 0) {
+        foundCategories = await Category.find({
+            _id: { $in: uniqueIds },
+            $or: [
+                { isActive: true },
+                { approvalStatus: "pending", requestedBy: sellerId },
+                ...(allowCategoryIds.length
+                    ? [{ _id: { $in: allowCategoryIds } }]
+                    : []),
+            ],
+        });
+
+        if (foundCategories.length !== uniqueIds.length) {
+            throw createError("Category not found or inactive", 404);
+        }
+    }
+
+    const trimmedCustom = String(customCategoryName || "").trim();
+    if (trimmedCustom) {
+        const customSlug = makeSlug(trimmedCustom);
+        if (!customSlug) {
+            throw createError(
+                "Custom category name must contain alphanumeric characters",
+                400
+            );
+        }
+
+        const escapedName = trimmedCustom.replace(
+            /[.*+?^${}()|[\]\\]/g,
+            "\\$&"
+        );
+        let customCategory = await Category.findOne({
+            $or: [
+                { slug: customSlug },
+                { name: new RegExp(`^${escapedName}$`, "i") },
+            ],
+        });
+
+        if (customCategory) {
+            if (customCategory.approvalStatus === "rejected") {
+                customCategory.approvalStatus = "pending";
+                customCategory.isActive = false;
+                customCategory.requestedBy = sellerId;
+                await customCategory.save();
+            }
+        } else {
+            customCategory = await Category.create({
+                name: trimmedCustom,
+                slug: customSlug,
+                isActive: false,
+                approvalStatus: "pending",
+                requestedBy: sellerId,
+            });
+        }
+
+        if (!seen.has(String(customCategory._id))) {
+            seen.add(String(customCategory._id));
+            uniqueIds.push(String(customCategory._id));
+            foundCategories.push(customCategory);
+        }
+    }
+
+    if (uniqueIds.length === 0) {
+        throw createError("At least one category is required", 400);
+    }
+
+    const firstActive = foundCategories.find((c) => c.isActive);
+    const primaryCategory = firstActive
+        ? firstActive._id
+        : uniqueIds[0];
+
+    return {
+        category: primaryCategory,
+        categories: uniqueIds,
+    };
 };
 
 const resolveUniqueProductSlug = async (
@@ -168,13 +253,20 @@ const resolveUniqueProductSlug = async (
 export const createProduct = async (userId, data) => {
     const seller = await getApprovedSeller(userId);
 
-    await validateCategory(data.category);
+    const resolvedCategories = await validateCategoriesAndResolve({
+        category: data.category,
+        categories: data.categories,
+        customCategoryName: data.customCategoryName,
+        sellerId: seller._id,
+    });
     await validateSubscriptionLimit(seller, data.images.length);
 
     const slug = await resolveUniqueProductSlug(seller._id, data.name);
+    const { customCategoryName: _ignored, ...restData } = data;
 
     const product = await Product.create({
-        ...data,
+        ...restData,
+        ...resolvedCategories,
         seller: seller._id,
         slug,
         status: "pending",
@@ -213,9 +305,23 @@ export const getProducts = async (query) => {
         const isActiveCategory = activeCategoryIds.some(
             (id) => String(id) === String(category)
         );
-        filter.category = isActiveCategory ? category : null;
+        filter.$and = [
+            {
+                $or: [
+                    { category: isActiveCategory ? category : null },
+                    { categories: isActiveCategory ? category : null },
+                ],
+            },
+        ];
     } else {
-        filter.category = { $in: activeCategoryIds };
+        filter.$and = [
+            {
+                $or: [
+                    { category: { $in: activeCategoryIds } },
+                    { categories: { $in: activeCategoryIds } },
+                ],
+            },
+        ];
     }
 
     const hasMinPrice = minPrice !== undefined && minPrice !== "";
@@ -270,6 +376,7 @@ export const getProducts = async (query) => {
     const [products, total] = await Promise.all([
         Product.find(filter)
             .populate("category", "name slug")
+            .populate("categories", "name slug isActive approvalStatus")
             .populate({
                 path: "seller",
                 select: "storeName slug logo",
@@ -301,13 +408,20 @@ export const getProductById = async (productId) => {
         _id: productId,
         status: "active",
     })
-        .populate("category", "name slug isActive")
+        .populate("category", "name slug isActive approvalStatus")
+        .populate("categories", "name slug isActive approvalStatus")
         .populate("seller", "storeName slug logo description status");
+
+    const hasActiveCategory = product
+        ? product.categories?.length > 0
+            ? product.categories.some((c) => c?.isActive !== false)
+            : product.category?.isActive !== false
+        : false;
 
     if (
         !product ||
         product.seller?.status !== "approved" ||
-        product.category?.isActive === false
+        !hasActiveCategory
     ) {
         throw createError("Product not found", 404);
     }
@@ -320,13 +434,20 @@ export const getProductBySlug = async (slug) => {
         slug,
         status: "active",
     })
-        .populate("category", "name slug isActive")
+        .populate("category", "name slug isActive approvalStatus")
+        .populate("categories", "name slug isActive approvalStatus")
         .populate("seller", "storeName slug logo description status");
+
+    const hasActiveCategory = product
+        ? product.categories?.length > 0
+            ? product.categories.some((c) => c?.isActive !== false)
+            : product.category?.isActive !== false
+        : false;
 
     if (
         !product ||
         product.seller?.status !== "approved" ||
-        product.category?.isActive === false
+        !hasActiveCategory
     ) {
         throw createError("Product not found", 404);
     }
@@ -361,7 +482,8 @@ export const getSellerProducts = async (userId, query) => {
 
     const [products, total] = await Promise.all([
         Product.find(filter)
-            .populate("category", "name slug")
+            .populate("category", "name slug isActive approvalStatus")
+            .populate("categories", "name slug isActive approvalStatus")
             .sort({ createdAt: -1 })
             .skip((page - 1) * limit)
             .limit(limit),
@@ -394,8 +516,20 @@ export const updateProduct = async (userId, productId, data) => {
         throw createError("Product not found or access denied", 404);
     }
 
-    if (data.category) {
-        await validateCategory(data.category);
+    let resolvedCategories = null;
+    if (data.category || data.categories || data.customCategoryName) {
+        const existingCategoryIds = [
+            ...(Array.isArray(product.categories) ? product.categories : []),
+            ...(product.category ? [product.category] : []),
+        ].map((id) => String(id));
+
+        resolvedCategories = await validateCategoriesAndResolve({
+            category: data.category,
+            categories: data.categories,
+            customCategoryName: data.customCategoryName,
+            sellerId: seller._id,
+            allowCategoryIds: existingCategoryIds,
+        });
     }
 
     if (data.images && data.images.length > 0) {
@@ -414,8 +548,8 @@ export const updateProduct = async (userId, productId, data) => {
         );
     }
 
-    const { variants, ...restData } = data;
-    Object.assign(product, restData);
+    const { variants, customCategoryName: _ignored, ...restData } = data;
+    Object.assign(product, restData, resolvedCategories || {});
 
     if (variants) {
         product.variants = mergeVariantsPreservingIds(

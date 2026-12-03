@@ -69,6 +69,13 @@ const productSchema = new mongoose.Schema(
             required: true,
         },
 
+        categories: [
+            {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "Category",
+            },
+        ],
+
         name: {
             type: String,
             required: true,
@@ -145,6 +152,7 @@ productSchema.index(
 
 // Useful for catalogue filtering and seller dashboards.
 productSchema.index({ category: 1, status: 1 });
+productSchema.index({ categories: 1, status: 1 });
 productSchema.index({ seller: 1, status: 1 });
 productSchema.index({ name: "text", description: "text", brand: "text" });
 

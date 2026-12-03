@@ -18,3 +18,7 @@ export const updateCategorySchema = createCategorySchema
         (data) => Object.keys(data).length > 0,
         "At least one field must be provided"
     );
+
+export const reviewCategorySchema = z.object({
+    action: z.enum(["approve", "reject"]),
+});

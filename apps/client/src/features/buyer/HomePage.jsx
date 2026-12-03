@@ -11,6 +11,7 @@ import {
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import { useCategories, useProducts } from "../products/useProducts.js";
 import { ProductCard } from "../products/ProductCard.jsx";
+import { StoreLogo } from "../../components/common/StoreLogo.jsx";
 import { ProductCardSkeleton, Skeleton } from "../../components/feedback/Skeleton.jsx";
 import { EmptyState } from "../../components/feedback/EmptyState.jsx";
 import { ErrorState } from "../../components/feedback/ErrorState.jsx";
@@ -178,22 +179,38 @@ export function HomePage() {
                         description="Categories will appear here once configured."
                     />
                 ) : (
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
                         {categories.map((cat) => (
                             <Link
                                 key={cat._id}
                                 to={`/products?category=${cat._id}`}
-                                className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-all hover:border-blue-300 hover:shadow-md"
+                                className="group relative flex min-h-36 flex-col justify-end overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-800 via-slate-900 to-blue-950 p-4 text-white shadow-xs transition-all hover:border-blue-400 hover:shadow-md"
                             >
-                                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                                    <Layers className="h-4 w-4" aria-hidden="true" />
-                                </span>
-                                <div className="mt-4">
-                                    <p className="font-semibold text-slate-900 group-hover:text-blue-600">
+                                {cat.image ? (
+                                    <>
+                                        <img
+                                            src={cat.image}
+                                            alt=""
+                                            loading="lazy"
+                                            className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                        />
+                                        <div
+                                            aria-hidden="true"
+                                            className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-900/15 transition-opacity group-hover:opacity-95"
+                                        />
+                                    </>
+                                ) : (
+                                    <Layers
+                                        aria-hidden="true"
+                                        className="absolute right-3 top-3 h-10 w-10 text-white/15 transition-transform duration-300 group-hover:scale-110"
+                                    />
+                                )}
+                                <div className="relative z-10">
+                                    <p className="font-semibold text-white group-hover:text-blue-200">
                                         {cat.name}
                                     </p>
                                     {cat.description && (
-                                        <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                                        <p className="mt-0.5 line-clamp-1 text-xs text-slate-200/90">
                                             {cat.description}
                                         </p>
                                     )}
@@ -335,11 +352,11 @@ export function HomePage() {
                                 to="/products"
                                 className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-blue-300"
                             >
-                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-base font-bold text-white">
-                                    {store.storeName?.charAt(0)?.toUpperCase() || (
-                                        <Store className="h-5 w-5" />
-                                    )}
-                                </div>
+                                <StoreLogo
+                                    logo={store.logo}
+                                    storeName={store.storeName}
+                                    size="lg"
+                                />
                                 <div className="min-w-0">
                                     <p className="truncate font-semibold text-slate-900">
                                         {store.storeName}

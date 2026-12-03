@@ -2,15 +2,16 @@ import { useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useCategories } from "../products/useProducts.js";
+import { uploadService } from "../../services/upload.service.js";
 import { Input } from "../../components/ui/Input.jsx";
-import { Select } from "../../components/ui/Select.jsx";
 import { Textarea } from "../../components/ui/Textarea.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/Card.jsx";
 import { ProductImage } from "../../components/common/ProductImage.jsx";
+import { ImageDropzone } from "../../components/common/ImageDropzone.jsx";
 
 const variantFormSchema = z.object({
     _id: z.string().optional(),
@@ -22,14 +23,14 @@ const variantFormSchema = z.object({
     price: z.coerce
         .number({ message: "Price must be a number" })
         .nonnegative("Price cannot be negative"),
-    compareAtPrice: z
-        .union([
-            z.literal(""),
-            z.coerce
-                .number({ message: "Compare-at price must be a number" })
-                .nonnegative("Compare-at price cannot be negative"),
-        ])
-        .optional(),
+    compareAtPrice: z.preprocess(
+        (val) =>
+            val === "" || val === null || val === undefined ? undefined : val,
+        z.coerce
+            .number({ message: "Compare-at price must be a number" })
+            .nonnegative("Compare-at price cannot be negative")
+            .optional()
+    ),
     stock: z.coerce
         .number({ message: "Stock must be an integer" })
         .int("Stock must be a whole number")
@@ -51,9 +52,16 @@ const productFormSchema = z.object({
         .trim()
         .min(2, "Product name must be at least 2 characters")
         .max(150, "Product name cannot exceed 150 characters"),
-    category: z
+    categories: z
+        .array(z.string().regex(/^[a-f\d]{24}$/i, "Invalid category ID"))
+        .default([]),
+    useOtherCategory: z.boolean().default(false),
+    customCategoryName: z
         .string()
-        .regex(/^[a-f\d]{24}$/i, "Select a valid category"),
+        .trim()
+        .max(80, "Category name cannot exceed 80 characters")
+        .optional()
+        .default(""),
     brand: z.string().trim().max(100).optional().default(""),
     description: z
         .string()
@@ -83,13 +91,31 @@ const productFormSchema = z.object({
             const skus = variants.map((v) => v.sku.toLowerCase());
             return new Set(skus).size === skus.length;
         }, "Variant SKUs must be unique within a product"),
+}).superRefine((data, ctx) => {
+    if (data.useOtherCategory) {
+        if (!data.customCategoryName || data.customCategoryName.trim().length < 2) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["customCategoryName"],
+                message: "Enter a new category name (at least 2 characters)",
+            });
+        }
+    } else if (!data.categories || data.categories.length === 0) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["categories"],
+            message: "Select at least one category or add a custom category",
+        });
+    }
 });
 
 const toDefaultValues = (initialProduct) => {
     if (!initialProduct) {
         return {
             name: "",
-            category: "",
+            categories: [],
+            useOtherCategory: false,
+            customCategoryName: "",
             brand: "",
             description: "",
             images: [],
@@ -123,10 +149,19 @@ const toDefaultValues = (initialProduct) => {
         ),
     }));
 
+    const existingCategories =
+        Array.isArray(initialProduct.categories) &&
+        initialProduct.categories.length > 0
+            ? initialProduct.categories.map((c) => c?._id || c).filter(Boolean)
+            : initialProduct.category
+              ? [initialProduct.category?._id || initialProduct.category]
+              : [];
+
     return {
         name: initialProduct.name || "",
-        category:
-            initialProduct.category?._id || initialProduct.category || "",
+        categories: existingCategories,
+        useOtherCategory: false,
+        customCategoryName: "",
         brand: initialProduct.brand || "",
         description: initialProduct.description || "",
         images: (initialProduct.images || []).map((img) => ({
@@ -168,6 +203,7 @@ export function SellerProductForm({
         fields: imageFields,
         append: appendImage,
         remove: removeImage,
+        move: moveImage,
     } = useFieldArray({ control, name: "images" });
 
     const {
@@ -184,6 +220,31 @@ export function SellerProductForm({
 
     const watchedImages = watch("images");
     const watchedVariants = watch("variants");
+    const watchedCategories = watch("categories") || [];
+    const useOtherCategory = Boolean(watch("useOtherCategory"));
+
+    const mergedCategories = [...categories];
+    for (const attached of initialProduct?.categories || []) {
+        const attachedId = attached?._id || attached;
+        if (
+            attachedId &&
+            attached?.name &&
+            !mergedCategories.some(
+                (c) => String(c._id) === String(attachedId)
+            )
+        ) {
+            mergedCategories.push(attached);
+        }
+    }
+
+    const toggleCategory = (catId) => {
+        const current = getValues("categories") || [];
+        const exists = current.some((id) => String(id) === String(catId));
+        const next = exists
+            ? current.filter((id) => String(id) !== String(catId))
+            : [...current, String(catId)];
+        setValue("categories", next, { shouldValidate: true });
+    };
 
     const addVariantAttribute = (variantIndex) => {
         const draft = variantAttrDrafts[variantIndex] || {
@@ -244,7 +305,13 @@ export function SellerProductForm({
 
         onSubmitPayload({
             name: values.name,
-            category: values.category,
+            categories: values.categories || [],
+            ...(values.categories?.[0]
+                ? { category: values.categories[0] }
+                : {}),
+            ...(values.useOtherCategory && values.customCategoryName?.trim()
+                ? { customCategoryName: values.customCategoryName.trim() }
+                : {}),
             brand: values.brand || "",
             description: values.description,
             images: values.images,
@@ -282,19 +349,89 @@ export function SellerProductForm({
                         {...register("name")}
                     />
 
-                    <Select
-                        label="Category"
-                        required
-                        error={errors.category?.message}
-                        {...register("category")}
-                    >
-                        <option value="">Select a category...</option>
-                        {categories.map((cat) => (
-                            <option key={cat._id} value={cat._id}>
-                                {cat.name}
-                            </option>
-                        ))}
-                    </Select>
+                    <fieldset className="space-y-2.5 sm:col-span-2">
+                        <legend className="text-sm font-medium text-slate-700">
+                            Categories <span className="text-red-500">*</span>
+                        </legend>
+                        <p className="text-xs text-slate-500">
+                            Select one or more categories (for example,
+                            Electronics and Toys), or suggest a new one under
+                            Other for admin approval.
+                        </p>
+                        <div className="flex flex-wrap gap-2 pt-0.5">
+                            {mergedCategories.map((cat) => {
+                                const isChecked = watchedCategories.some(
+                                    (id) => String(id) === String(cat._id)
+                                );
+                                return (
+                                    <label
+                                        key={cat._id}
+                                        className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
+                                            isChecked
+                                                ? "border-blue-600 bg-blue-50 text-blue-700 ring-1 ring-blue-600"
+                                                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                                        }`}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={isChecked}
+                                            onChange={() =>
+                                                toggleCategory(cat._id)
+                                            }
+                                            className="accent-blue-600"
+                                        />
+                                        <span>{cat.name}</span>
+                                        {cat.approvalStatus === "pending" && (
+                                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                                Pending
+                                            </span>
+                                        )}
+                                    </label>
+                                );
+                            })}
+
+                            <label
+                                className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
+                                    useOtherCategory
+                                        ? "border-amber-500 bg-amber-50 text-amber-900 ring-1 ring-amber-500"
+                                        : "border-dashed border-slate-300 bg-slate-50 text-slate-700 hover:border-slate-400"
+                                }`}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={useOtherCategory}
+                                    onChange={(e) =>
+                                        setValue(
+                                            "useOtherCategory",
+                                            e.target.checked,
+                                            { shouldValidate: true }
+                                        )
+                                    }
+                                    className="accent-amber-600"
+                                />
+                                <span>Other (New category)</span>
+                            </label>
+                        </div>
+
+                        {useOtherCategory && (
+                            <div className="max-w-md pt-1">
+                                <Input
+                                    label="New category name"
+                                    required
+                                    placeholder="e.g. RC Vehicles"
+                                    hint="Submitted for administrator approval with this product."
+                                    error={errors.customCategoryName?.message}
+                                    {...register("customCategoryName")}
+                                />
+                            </div>
+                        )}
+
+                        {errors.categories?.message && (
+                            <p role="alert" className="text-xs text-red-600">
+                                {errors.categories.message}
+                            </p>
+                        )}
+                    </fieldset>
 
                     <Input
                         label="Brand"
@@ -334,10 +471,29 @@ export function SellerProductForm({
                     </Button>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                    <ImageDropzone
+                        label="Drag & drop product images here, or click to browse"
+                        hint={`Upload up to ${Math.max(0, maxImages - imageFields.length)} more image${Math.max(0, maxImages - imageFields.length) === 1 ? "" : "s"} to Cloudinary (JPG, PNG, WEBP, AVIF, GIF · max 5 MB each).`}
+                        multiple
+                        maxFiles={Math.max(0, maxImages - imageFields.length)}
+                        onFilesSelected={async (files, onProgress) => {
+                            const uploaded =
+                                await uploadService.uploadProductImages(files, {
+                                    onProgress,
+                                });
+                            for (const img of uploaded) {
+                                appendImage({
+                                    url: img.url,
+                                    alt: img.alt || "",
+                                });
+                            }
+                        }}
+                    />
+
                     {imageFields.length === 0 && (
                         <p className="text-sm text-slate-500">
-                            No images added yet. Add external HTTPS image URLs
-                            to show product previews.
+                            No images added yet. Drop image files above or add
+                            an image URL manually.
                         </p>
                     )}
 
@@ -371,18 +527,56 @@ export function SellerProductForm({
                                     {...register(`images.${index}.alt`)}
                                 />
                             </div>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Remove image"
-                                onClick={() => removeImage(index)}
-                            >
-                                <Trash2
-                                    className="h-4 w-4 text-red-600"
-                                    aria-hidden="true"
-                                />
-                            </Button>
+                            <div className="flex items-center gap-1 self-end sm:self-center">
+                                {imageFields.length > 1 && (
+                                    <>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            disabled={index === 0}
+                                            aria-label="Move image up"
+                                            onClick={() =>
+                                                moveImage(index, index - 1)
+                                            }
+                                        >
+                                            <ArrowUp
+                                                className="h-4 w-4 text-slate-600"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            disabled={
+                                                index === imageFields.length - 1
+                                            }
+                                            aria-label="Move image down"
+                                            onClick={() =>
+                                                moveImage(index, index + 1)
+                                            }
+                                        >
+                                            <ArrowDown
+                                                className="h-4 w-4 text-slate-600"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                    </>
+                                )}
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label="Remove image"
+                                    onClick={() => removeImage(index)}
+                                >
+                                    <Trash2
+                                        className="h-4 w-4 text-red-600"
+                                        aria-hidden="true"
+                                    />
+                                </Button>
+                            </div>
                         </div>
                     ))}
                 </CardContent>

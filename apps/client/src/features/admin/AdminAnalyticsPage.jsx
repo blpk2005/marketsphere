@@ -2,7 +2,6 @@ import {
     Activity,
     DollarSign,
     Eye,
-    Info,
     Package,
     ShoppingBag,
     Store,
@@ -76,6 +75,7 @@ export function AdminAnalyticsPage() {
         { label: "Wishlist Adds", count: events.wishlistAdds || 0 },
         { label: "Cart Adds", count: events.cartAdds || 0 },
         { label: "Checkouts Started", count: events.checkouts || 0 },
+        { label: "Purchases", count: events.purchases || 0 },
     ];
 
     return (
@@ -251,18 +251,6 @@ export function AdminAnalyticsPage() {
                     </Table>
                 </CardContent>
             </Card>
-
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-                <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                />
-                <p>
-                    Date-range filters, time-series revenue/order trends, and
-                    per-seller/per-category leaderboards are not exposed by{" "}
-                    <code>GET /api/admin/analytics</code>.
-                </p>
-            </div>
         </div>
     );
 }

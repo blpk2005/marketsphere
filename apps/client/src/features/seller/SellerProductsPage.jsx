@@ -219,7 +219,20 @@ export function SellerProductsPage() {
                                             </div>
                                         </TableCell>
                                         <TableCell className="text-slate-600">
-                                            {product.category?.name || "—"}
+                                            {(product.categories?.length
+                                                ? product.categories
+                                                : product.category
+                                                  ? [product.category]
+                                                  : []
+                                            )
+                                                .map((cat) =>
+                                                    cat?.approvalStatus ===
+                                                    "pending"
+                                                        ? `${cat.name} (Pending)`
+                                                        : cat?.name
+                                                )
+                                                .filter(Boolean)
+                                                .join(", ") || "—"}
                                         </TableCell>
                                         <TableCell className="font-medium text-slate-900">
                                             {minPrice === maxPrice

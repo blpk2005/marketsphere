@@ -10,4 +10,9 @@ export const sellerService = {
         const { data } = await api.get("/sellers/me");
         return data.seller;
     },
+
+    async updateMyProfile(payload) {
+        const { data } = await api.patch("/sellers/me", payload);
+        return data.seller;
+    },
 };

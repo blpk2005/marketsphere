@@ -5,10 +5,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
     AlertCircle,
-    CreditCard,
+    Banknote,
     Lock,
     ShoppingCart,
-    Store,
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
@@ -21,6 +20,7 @@ import { Input } from "../../components/ui/Input.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/Card.jsx";
 import { ProductImage } from "../../components/common/ProductImage.jsx";
+import { StoreLogo } from "../../components/common/StoreLogo.jsx";
 import { EmptyState } from "../../components/feedback/EmptyState.jsx";
 import { Skeleton } from "../../components/feedback/Skeleton.jsx";
 
@@ -58,14 +58,15 @@ export function CheckoutPage() {
 
     const { data: cart, isLoading: cartLoading } = useCart();
     const checkoutMutation = useCheckout();
+    const paymentMethod = "cod";
     const [checkoutError, setCheckoutError] = useState("");
     const trackedCheckoutRef = useRef(false);
 
     // Preserve a single idempotency key per cart composition to prevent duplicate orders on retries.
     const items = cart?.items || [];
-    const cartSignature = items
+    const cartSignature = `${items
         .map((i) => `${i.product?._id}:${i.variantId}:${i.quantity}`)
-        .join("|");
+        .join("|")}#${paymentMethod}`;
     const idempotencyRef = useRef({ signature: "", key: createIdempotencyKey() });
     if (idempotencyRef.current.signature !== cartSignature) {
         idempotencyRef.current = {
@@ -132,14 +133,25 @@ export function CheckoutPage() {
     }
 
     let estimatedSubtotal = 0;
+    let hasUnavailableItem = false;
     const summaryItems = items.map((item) => {
-        const variant = item.product?.variants?.find(
+        const product = item.product;
+        const variant = product?.variants?.find(
             (v) => String(v._id) === String(item.variantId)
         );
+        const isValid =
+            product?.status === "active" &&
+            product?.seller?.status === "approved" &&
+            Boolean(variant) &&
+            variant.isActive !== false &&
+            (variant.stock || 0) >= item.quantity;
+        if (!isValid) {
+            hasUnavailableItem = true;
+        }
         const unitPrice = variant?.price ?? 0;
         const lineTotal = unitPrice * item.quantity;
         estimatedSubtotal += lineTotal;
-        return { item, variant, unitPrice, lineTotal };
+        return { item, variant, unitPrice, lineTotal, isValid };
     });
 
     const onSubmit = async (shippingAddress) => {
@@ -147,6 +159,7 @@ export function CheckoutPage() {
         try {
             const order = await checkoutMutation.mutateAsync({
                 shippingAddress,
+                paymentMethod,
                 idempotencyKey: idempotencyRef.current.key,
             });
             navigate(`/orders/${order._id}`, {
@@ -178,7 +191,7 @@ export function CheckoutPage() {
                 </p>
             </div>
 
-            {checkoutError && (
+            {(checkoutError || hasUnavailableItem) && (
                 <div
                     role="alert"
                     className="mb-6 flex flex-col justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 sm:flex-row sm:items-center"
@@ -188,7 +201,10 @@ export function CheckoutPage() {
                             className="mt-0.5 h-5 w-5 shrink-0 text-red-600"
                             aria-hidden="true"
                         />
-                        <span>{checkoutError}</span>
+                        <span>
+                            {checkoutError ||
+                                "One or more items in your cart are unavailable or exceed available stock. Please update your cart before placing the order."}
+                        </span>
                     </div>
                     <Link to="/cart" className="shrink-0">
                         <Button variant="outline" size="sm">
@@ -280,20 +296,19 @@ export function CheckoutPage() {
                             <CardTitle>Payment Method</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50/60 p-4">
-                                <CreditCard
-                                    className="mt-0.5 h-5 w-5 shrink-0 text-blue-600"
+                            <div className="flex items-start gap-3 rounded-xl border border-blue-600 bg-blue-50/60 p-4 ring-1 ring-blue-600">
+                                <Banknote
+                                    className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600"
                                     aria-hidden="true"
                                 />
                                 <div>
                                     <p className="text-sm font-semibold text-slate-900">
-                                        Simulated Marketplace Payment
+                                        Cash on Delivery (COD)
                                     </p>
                                     <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                                        The backend currently processes orders
-                                        using its simulated payment mode. Final
-                                        payment status is set and verified by
-                                        the server upon submission.
+                                        Pay with cash or UPI when your order is
+                                        delivered. Payment status remains{" "}
+                                        <strong>pending</strong> until delivery.
                                     </p>
                                 </div>
                             </div>
@@ -329,14 +344,24 @@ export function CheckoutPage() {
                                                 <p className="truncate text-sm font-medium text-slate-900">
                                                     {item.product?.name}
                                                 </p>
-                                                <p className="flex items-center gap-1 text-xs text-slate-500">
-                                                    <Store
-                                                        className="h-3 w-3"
-                                                        aria-hidden="true"
+                                                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                                                    <StoreLogo
+                                                        logo={
+                                                            item.product?.seller
+                                                                ?.logo
+                                                        }
+                                                        storeName={
+                                                            item.product?.seller
+                                                                ?.storeName ||
+                                                            "Store"
+                                                        }
+                                                        size="xs"
                                                     />
-                                                    {item.product?.seller
-                                                        ?.storeName ||
-                                                        "Store"}{" "}
+                                                    <span className="truncate">
+                                                        {item.product?.seller
+                                                            ?.storeName ||
+                                                            "Store"}
+                                                    </span>{" "}
                                                     · Qty {item.quantity}
                                                     {variant?.sku
                                                         ? ` · ${variant.sku}`
@@ -377,7 +402,10 @@ export function CheckoutPage() {
                                 form="checkout-form"
                                 size="lg"
                                 isLoading={checkoutMutation.isPending}
-                                disabled={checkoutMutation.isPending}
+                                disabled={
+                                    checkoutMutation.isPending ||
+                                    hasUnavailableItem
+                                }
                                 className="w-full"
                             >
                                 <Lock className="h-4 w-4" aria-hidden="true" />

@@ -19,6 +19,19 @@ export const adminService = {
         return data;
     },
 
+    async listUsers(params = {}) {
+        const cleanParams = Object.fromEntries(
+            Object.entries(params).filter(
+                ([, value]) =>
+                    value !== undefined && value !== null && value !== ""
+            )
+        );
+        const { data } = await api.get("/admin/users", {
+            params: cleanParams,
+        });
+        return data;
+    },
+
     async reviewSellerApplication(id, action) {
         const { data } = await api.patch(`/admin/seller-applications/${id}`, {
             action,

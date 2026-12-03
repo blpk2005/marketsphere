@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Check, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import { useAdminProductById, useReviewProduct } from "./useAdmin.js";
 import { formatCurrency, formatDate } from "../../lib/utils.js";
@@ -40,6 +40,7 @@ export function AdminProductDetailPage() {
     const [confirmApprove, setConfirmApprove] = useState(false);
     const [rejectOpen, setRejectOpen] = useState(false);
     const [rejectionReason, setRejectionReason] = useState("");
+    const [activeImageIdx, setActiveImageIdx] = useState(0);
 
     if (isLoading) {
         return (
@@ -114,8 +115,22 @@ export function AdminProductDetailPage() {
                                 {product.seller?.storeName || "—"}
                             </strong>{" "}
                             · Category:{" "}
-                            <strong>{product.category?.name || "—"}</strong> ·
-                            Submitted {formatDate(product.createdAt)}
+                            <strong>
+                                {(product.categories?.length
+                                    ? product.categories
+                                    : product.category
+                                      ? [product.category]
+                                      : []
+                                )
+                                    .map((cat) =>
+                                        cat?.approvalStatus === "pending"
+                                            ? `${cat.name} (New - will approve on product approval)`
+                                            : cat?.name
+                                    )
+                                    .filter(Boolean)
+                                    .join(", ") || "—"}
+                            </strong>{" "}
+                            · Submitted {formatDate(product.createdAt)}
                         </p>
                     </div>
 
@@ -157,20 +172,101 @@ export function AdminProductDetailPage() {
                             No images provided.
                         </p>
                     ) : (
-                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                            {product.images.map((img, idx) => (
-                                <div
-                                    key={`${img.url}-${idx}`}
-                                    className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
-                                >
-                                    <ProductImage
-                                        src={img.url}
-                                        alt={img.alt || product.name}
-                                        className="aspect-square w-full"
-                                    />
+                        (() => {
+                            const imgs = product.images;
+                            const safeIdx = activeImageIdx % imgs.length;
+                            const current = imgs[safeIdx];
+                            return (
+                                <div className="space-y-4">
+                                    <div className="relative mx-auto max-w-md overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                                        {imgs.length > 1 && (
+                                            <div className="pointer-events-none absolute inset-x-3 top-1/2 z-10 flex -translate-y-1/2 items-center justify-between">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setActiveImageIdx(
+                                                            (prev) =>
+                                                                (prev -
+                                                                    1 +
+                                                                    imgs.length) %
+                                                                imgs.length
+                                                        )
+                                                    }
+                                                    aria-label="Previous product image"
+                                                    className="pointer-events-auto flex h-9 w-9 touch-manipulation items-center justify-center rounded-full border border-slate-300 bg-white/95 text-slate-800 shadow-sm hover:bg-white hover:text-blue-600"
+                                                >
+                                                    <ChevronLeft
+                                                        className="h-4 w-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setActiveImageIdx(
+                                                            (prev) =>
+                                                                (prev + 1) %
+                                                                imgs.length
+                                                        )
+                                                    }
+                                                    aria-label="Next product image"
+                                                    className="pointer-events-auto flex h-9 w-9 touch-manipulation items-center justify-center rounded-full border border-slate-300 bg-white/95 text-slate-800 shadow-sm hover:bg-white hover:text-blue-600"
+                                                >
+                                                    <ChevronRight
+                                                        className="h-4 w-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                </button>
+                                            </div>
+                                        )}
+                                        <ProductImage
+                                            src={current?.url}
+                                            alt={current?.alt || product.name}
+                                            className="aspect-square w-full"
+                                        />
+                                        {imgs.length > 1 && (
+                                            <span className="absolute bottom-2.5 right-2.5 rounded-full bg-slate-900/75 px-2.5 py-0.5 text-xs font-semibold text-white">
+                                                {safeIdx + 1} / {imgs.length}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {imgs.length > 1 && (
+                                        <div className="grid grid-cols-4 gap-3 sm:grid-cols-6">
+                                            {imgs.map((img, idx) => (
+                                                <button
+                                                    key={`${img.url}-${idx}`}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setActiveImageIdx(idx)
+                                                    }
+                                                    aria-label={`View image ${idx + 1}`}
+                                                    aria-current={
+                                                        safeIdx === idx
+                                                            ? "true"
+                                                            : undefined
+                                                    }
+                                                    className={`overflow-hidden rounded-lg border-2 bg-slate-50 transition-all ${
+                                                        safeIdx === idx
+                                                            ? "border-blue-600 ring-2 ring-blue-600/30"
+                                                            : "border-slate-200 hover:border-slate-300"
+                                                    }`}
+                                                >
+                                                    <ProductImage
+                                                        src={img.url}
+                                                        alt={
+                                                            img.alt ||
+                                                            product.name
+                                                        }
+                                                        className="aspect-square w-full"
+                                                    />
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
-                            ))}
-                        </div>
+                            );
+                        })()
                     )}
                 </CardContent>
             </Card>

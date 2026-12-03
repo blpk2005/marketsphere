@@ -1,17 +1,19 @@
 import { useState } from "react";
-import { Info, UserCheck, UserX, Users } from "lucide-react";
+import { Shield, UserCheck, UserX, Users } from "lucide-react";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import {
     useAdminAnalytics,
-    useAdminSellers,
+    useAdminUsers,
     useUpdateUserStatus,
 } from "./useAdmin.js";
 import { formatDate, formatNumber } from "../../lib/utils.js";
 import { getApiErrorMessage } from "../../lib/api.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Input } from "../../components/ui/Input.jsx";
+import { Select } from "../../components/ui/Select.jsx";
 import { StatusBadge } from "../../components/ui/Badge.jsx";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog.jsx";
+import { StoreLogo } from "../../components/common/StoreLogo.jsx";
 import { Card, CardContent } from "../../components/ui/Card.jsx";
 import {
     Table,
@@ -28,35 +30,27 @@ import { ErrorState } from "../../components/feedback/ErrorState.jsx";
 export function AdminUsersPage() {
     useDocumentTitle("User Management");
     const [search, setSearch] = useState("");
+    const [roleFilter, setRoleFilter] = useState("");
+    const [statusFilter, setStatusFilter] = useState("");
     const [page, setPage] = useState(1);
     const [toggleTarget, setToggleTarget] = useState(null);
 
     const { data: analytics } = useAdminAnalytics();
-    const { data, isLoading, isError, error, refetch } = useAdminSellers({
+    const { data, isLoading, isError, error, refetch } = useAdminUsers({
         page,
         limit: 20,
+        search: search.trim(),
+        role: roleFilter,
+        status: statusFilter,
     });
     const updateUserStatus = useUpdateUserStatus();
 
-    const sellers = data?.sellers || [];
-    const pagination = data?.pagination || { page: 1, totalPages: 1 };
-
-    const sellerUsers = sellers
-        .filter((s) => s.user)
-        .map((s) => ({
-            ...s.user,
-            storeName: s.storeName,
-            sellerStatus: s.status,
-            sellerRole: s.status === "approved" ? "seller" : "buyer",
-        }));
-
-    const filteredUsers = search.trim()
-        ? sellerUsers.filter(
-              (u) =>
-                  u.name?.toLowerCase().includes(search.trim().toLowerCase()) ||
-                  u.email?.toLowerCase().includes(search.trim().toLowerCase())
-          )
-        : sellerUsers;
+    const users = data?.users || [];
+    const pagination = data?.pagination || {
+        page: 1,
+        totalPages: 1,
+        total: users.length,
+    };
 
     return (
         <div className="space-y-6">
@@ -65,8 +59,8 @@ export function AdminUsersPage() {
                     User Management
                 </h1>
                 <p className="mt-1 text-sm text-slate-500">
-                    Manage account activation for users associated with store
-                    records
+                    View and manage all marketplace accounts across customers,
+                    sellers, and administrators
                 </p>
             </div>
 
@@ -89,29 +83,57 @@ export function AdminUsersPage() {
                 </Card>
             )}
 
-            <div className="max-w-sm">
+            <div className="grid gap-3 sm:grid-cols-3">
                 <Input
-                    label="Filter seller accounts by name or email"
+                    label="Search by name or email"
                     type="search"
-                    placeholder="Search loaded users..."
+                    placeholder="Search customers, sellers, admins..."
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => {
+                        setSearch(e.target.value);
+                        setPage(1);
+                    }}
                 />
+                <Select
+                    label="Filter by role"
+                    value={roleFilter}
+                    onChange={(e) => {
+                        setRoleFilter(e.target.value);
+                        setPage(1);
+                    }}
+                >
+                    <option value="">All Roles</option>
+                    <option value="buyer">Customers (Buyers)</option>
+                    <option value="seller">Sellers</option>
+                    <option value="admin">Administrators</option>
+                </Select>
+                <Select
+                    label="Filter by status"
+                    value={statusFilter}
+                    onChange={(e) => {
+                        setStatusFilter(e.target.value);
+                        setPage(1);
+                    }}
+                >
+                    <option value="">All Statuses</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Deactivated</option>
+                </Select>
             </div>
 
             {isLoading ? (
-                <TableSkeleton rows={5} columns={5} />
+                <TableSkeleton rows={6} columns={6} />
             ) : isError ? (
                 <ErrorState
                     title="Unable to load user accounts"
                     message={getApiErrorMessage(error)}
                     onRetry={refetch}
                 />
-            ) : filteredUsers.length === 0 ? (
+            ) : users.length === 0 ? (
                 <EmptyState
                     icon={Users}
-                    title="No matching seller accounts"
-                    description="Only users linked to seller applications are returned by GET /api/admin/sellers."
+                    title="No matching user accounts"
+                    description="No registered users matched your current filters."
                 />
             ) : (
                 <>
@@ -119,8 +141,8 @@ export function AdminUsersPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>User</TableHead>
-                                <TableHead>Associated Store</TableHead>
                                 <TableHead>Role</TableHead>
+                                <TableHead>Storefront</TableHead>
                                 <TableHead>Registered</TableHead>
                                 <TableHead>Status</TableHead>
                                 <TableHead className="text-right">
@@ -129,7 +151,7 @@ export function AdminUsersPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {filteredUsers.map((u) => (
+                            {users.map((u) => (
                                 <TableRow key={u._id}>
                                     <TableCell>
                                         <p className="font-semibold text-slate-900">
@@ -139,11 +161,38 @@ export function AdminUsersPage() {
                                             {u.email}
                                         </p>
                                     </TableCell>
-                                    <TableCell className="text-slate-700">
-                                        {u.storeName}
+                                    <TableCell>
+                                        <StatusBadge status={u.role} />
                                     </TableCell>
                                     <TableCell>
-                                        <StatusBadge status={u.sellerRole} />
+                                        {u.sellerProfile ? (
+                                            <div className="flex items-center gap-2">
+                                                <StoreLogo
+                                                    logo={u.sellerProfile.logo}
+                                                    storeName={
+                                                        u.sellerProfile.storeName
+                                                    }
+                                                    size="sm"
+                                                />
+                                                <div className="min-w-0">
+                                                    <p className="truncate text-sm font-medium text-slate-800">
+                                                        {
+                                                            u.sellerProfile
+                                                                .storeName
+                                                        }
+                                                    </p>
+                                                    <p className="text-xs capitalize text-slate-500">
+                                                        {u.sellerProfile.status}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <span className="text-xs text-slate-400">
+                                                {u.role === "admin"
+                                                    ? "Platform Admin"
+                                                    : "Customer Account"}
+                                            </span>
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-slate-500">
                                         {formatDate(u.createdAt)}
@@ -158,33 +207,45 @@ export function AdminUsersPage() {
                                         />
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <Button
-                                            size="sm"
-                                            variant={
-                                                u.isActive === false
-                                                    ? "primary"
-                                                    : "outline"
-                                            }
-                                            onClick={() => setToggleTarget(u)}
-                                        >
-                                            {u.isActive === false ? (
-                                                <>
-                                                    <UserCheck
-                                                        className="h-3.5 w-3.5"
-                                                        aria-hidden="true"
-                                                    />
-                                                    Activate
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <UserX
-                                                        className="h-3.5 w-3.5 text-red-600"
-                                                        aria-hidden="true"
-                                                    />
-                                                    Deactivate
-                                                </>
-                                            )}
-                                        </Button>
+                                        {u.role === "admin" ? (
+                                            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
+                                                <Shield
+                                                    className="h-3.5 w-3.5"
+                                                    aria-hidden="true"
+                                                />
+                                                Protected
+                                            </span>
+                                        ) : (
+                                            <Button
+                                                size="sm"
+                                                variant={
+                                                    u.isActive === false
+                                                        ? "primary"
+                                                        : "outline"
+                                                }
+                                                onClick={() =>
+                                                    setToggleTarget(u)
+                                                }
+                                            >
+                                                {u.isActive === false ? (
+                                                    <>
+                                                        <UserCheck
+                                                            className="h-3.5 w-3.5"
+                                                            aria-hidden="true"
+                                                        />
+                                                        Activate
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <UserX
+                                                            className="h-3.5 w-3.5 text-red-600"
+                                                            aria-hidden="true"
+                                                        />
+                                                        Deactivate
+                                                    </>
+                                                )}
+                                            </Button>
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             ))}
@@ -217,19 +278,6 @@ export function AdminUsersPage() {
                 </>
             )}
 
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-                <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                />
-                <p>
-                    Backend gap: <code>PATCH /api/admin/users/:id/status</code>{" "}
-                    is available for activating/deactivating non-admin users,
-                    but there is no <code>GET /api/admin/users</code> endpoint
-                    to list standalone buyer accounts.
-                </p>
-            </div>
-
             <ConfirmDialog
                 isOpen={Boolean(toggleTarget)}
                 onClose={() => setToggleTarget(null)}
@@ -249,7 +297,9 @@ export function AdminUsersPage() {
                 message={
                     toggleTarget?.isActive === false
                         ? "This restores login access for this user account."
-                        : "Deactivating a seller user also suspends their approved store and blocks login."
+                        : toggleTarget?.role === "seller"
+                          ? "Deactivating a seller user also suspends their approved store and blocks login."
+                          : "Deactivating this user blocks them from signing in."
                 }
                 confirmLabel={
                     toggleTarget?.isActive === false

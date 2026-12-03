@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
 import { DashboardLayout } from "./DashboardLayout.jsx";
+import { StoreLogo } from "../common/StoreLogo.jsx";
 import { StatusBadge } from "../ui/Badge.jsx";
 import { PageLoader } from "../feedback/Skeleton.jsx";
 
@@ -45,15 +46,24 @@ export function SellerLayout() {
 
     const storeCard = (
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-sm font-semibold text-slate-900">
-                    {sellerProfile.storeName}
-                </p>
-                <StatusBadge status={sellerProfile.status} />
+            <div className="flex items-center gap-2.5">
+                <StoreLogo
+                    logo={sellerProfile.logo}
+                    storeName={sellerProfile.storeName}
+                    size="md"
+                />
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                            {sellerProfile.storeName}
+                        </p>
+                        <StatusBadge status={sellerProfile.status} />
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                        {sellerProfile.plan?.name || "Free"} Plan
+                    </p>
+                </div>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
-                {sellerProfile.plan?.name || "Free"} Plan
-            </p>
         </div>
     );
 

@@ -37,6 +37,18 @@ const categorySchema = new mongoose.Schema(
             type: Boolean,
             default: true,
         },
+
+        approvalStatus: {
+            type: String,
+            enum: ["approved", "pending", "rejected"],
+            default: "approved",
+        },
+
+        requestedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Seller",
+            default: null,
+        },
     },
     { timestamps: true }
 );

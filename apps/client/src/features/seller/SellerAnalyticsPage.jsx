@@ -2,7 +2,6 @@ import {
     BarChart3,
     DollarSign,
     Eye,
-    Info,
     Lock,
     Package,
     ShoppingBag,
@@ -305,19 +304,6 @@ export function SellerAnalyticsPage() {
                     </CardContent>
                 </Card>
             )}
-
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-                <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                />
-                <p>
-                    Time-series revenue/order charts and date-range filters are
-                    omitted because <code>GET /api/seller/analytics</code>{" "}
-                    returns aggregate totals and per-product event counts
-                    without time buckets.
-                </p>
-            </div>
         </div>
     );
 }

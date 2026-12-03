@@ -1,4 +1,4 @@
-import { Info, ShieldCheck, User } from "lucide-react";
+import { ShieldCheck, User } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import { StatusBadge } from "../../components/ui/Badge.jsx";
@@ -35,7 +35,7 @@ export function AdminSettingsPage() {
                         Administrator Account
                     </CardTitle>
                     <CardDescription>
-                        Active session loaded from <code>/api/auth/me</code>
+                        Active signed-in administrator profile
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-4 text-sm sm:grid-cols-3">
@@ -78,28 +78,16 @@ export function AdminSettingsPage() {
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm text-slate-600">
                     <p>
-                        Authentication uses HttpOnly JWT cookies verified on the
-                        server for every <code>/api/admin/*</code> request.
+                        Authentication uses secure HttpOnly cookies verified on
+                        the server for administrator requests.
                     </p>
                     <p>
                         All seller approvals, product moderation decisions,
-                        category writes, and user status changes are enforced by
-                        backend middleware (<code>protect</code> +{" "}
-                        <code>authorize(&quot;admin&quot;)</code>).
+                        category updates, and user status changes require
+                        administrator authorization.
                     </p>
                 </CardContent>
             </Card>
-
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-                <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                />
-                <p>
-                    Global marketplace configuration and admin profile editing
-                    endpoints are not exposed by the backend.
-                </p>
-            </div>
         </div>
     );
 }

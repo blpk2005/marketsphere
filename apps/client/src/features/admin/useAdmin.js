@@ -28,6 +28,13 @@ export const useAdminSellers = (params = {}) => {
     });
 };
 
+export const useAdminUsers = (params = {}) => {
+    return useQuery({
+        queryKey: queryKeys.admin.users(params),
+        queryFn: () => adminService.listUsers(params),
+    });
+};
+
 export const useAdminSellerById = (sellerId) => {
     return useQuery({
         queryKey: ["admin", "seller-detail", sellerId],
@@ -104,6 +111,7 @@ export const useUpdateUserStatus = () => {
         mutationFn: ({ id, isActive }) =>
             adminService.updateUserStatus(id, isActive),
         onSuccess: (data) => {
+            void qc.invalidateQueries({ queryKey: ["admin", "users"] });
             void qc.invalidateQueries({ queryKey: ["admin", "sellers"] });
             void qc.invalidateQueries({ queryKey: ["admin", "seller-detail"] });
             void qc.invalidateQueries({ queryKey: queryKeys.admin.analytics });
@@ -215,6 +223,28 @@ export const useUpdateCategory = () => {
         onError: (error) => {
             toast.error(
                 getApiErrorMessage(error, "Could not update category")
+            );
+        },
+    });
+};
+
+export const useReviewCategory = () => {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ id, action }) =>
+            categoryService.reviewCategory(id, action),
+        onSuccess: (data) => {
+            void qc.invalidateQueries({ queryKey: ["categories"] });
+            void qc.invalidateQueries({ queryKey: ["products"] });
+            void qc.invalidateQueries({
+                queryKey: ["admin", "pending-products"],
+            });
+            toast.success(data.message || "Category review saved");
+        },
+        onError: (error) => {
+            toast.error(
+                getApiErrorMessage(error, "Could not review category")
             );
         },
     });

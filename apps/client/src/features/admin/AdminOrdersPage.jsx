@@ -1,4 +1,4 @@
-import { Info, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import { useAdminAnalytics } from "./useAdmin.js";
 import { formatCurrency, formatNumber } from "../../lib/utils.js";
@@ -47,21 +47,9 @@ export function AdminOrdersPage() {
 
             <EmptyState
                 icon={ShoppingBag}
-                title="Admin order listing endpoint is not implemented in the backend"
-                description="Aggregate order and revenue totals are returned by GET /api/admin/analytics, while itemized order listing is currently exposed only for buyers (/api/orders/my-orders) and sellers (/api/seller/orders)."
+                title="Platform-wide order summary"
+                description="Marketplace order totals and paid revenue are summarized above."
             />
-
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-                <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                />
-                <p>
-                    Missing backend endpoint: <code>GET /api/admin/orders</code>{" "}
-                    (with search, status filter, and pagination) and{" "}
-                    <code>GET /api/admin/orders/:id</code>.
-                </p>
-            </div>
         </div>
     );
 }

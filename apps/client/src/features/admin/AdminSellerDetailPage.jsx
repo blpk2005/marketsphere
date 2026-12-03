@@ -3,10 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import {
     ArrowLeft,
     Check,
-    Info,
     PauseCircle,
     PlayCircle,
-    Store,
     UserCheck,
     UserX,
     X,
@@ -20,6 +18,7 @@ import {
 } from "./useAdmin.js";
 import { formatDate } from "../../lib/utils.js";
 import { getApiErrorMessage } from "../../lib/api.js";
+import { StoreLogo } from "../../components/common/StoreLogo.jsx";
 import { StatusBadge } from "../../components/ui/Badge.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/Card.jsx";
@@ -109,9 +108,11 @@ export function AdminSellerDetailPage() {
             <Card>
                 <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-start gap-3.5">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
-                            <Store className="h-6 w-6" aria-hidden="true" />
-                        </div>
+                        <StoreLogo
+                            logo={seller.logo}
+                            storeName={seller.storeName}
+                            size="lg"
+                        />
                         <div>
                             <div className="flex flex-wrap items-center gap-2">
                                 <h1 className="text-xl font-bold text-slate-900">
@@ -327,18 +328,6 @@ export function AdminSellerDetailPage() {
                         </div>
                     </CardContent>
                 </Card>
-            </div>
-
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-                <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                />
-                <p>
-                    Per-seller product count, order totals, rejection reasons on
-                    seller applications, and suspension reason fields are not
-                    returned or accepted by the current admin seller endpoints.
-                </p>
             </div>
 
             <ConfirmDialog

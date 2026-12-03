@@ -60,6 +60,7 @@ export const applyAsSeller = async (userId, data) => {
                 existing.storeName = data.storeName;
                 existing.slug = slug;
                 existing.description = data.description || "";
+                existing.logo = data.logo || "";
                 existing.contactEmail = data.contactEmail || user.email;
                 existing.phone = data.phone || user.phone || "";
                 existing.status = "pending";
@@ -93,6 +94,7 @@ export const applyAsSeller = async (userId, data) => {
                             storeName: data.storeName,
                             slug,
                             description: data.description || "",
+                            logo: data.logo || "",
                             contactEmail: data.contactEmail || user.email,
                             phone: data.phone || user.phone || "",
                             status: "pending",
@@ -129,6 +131,51 @@ export const getMySellerProfile = async (userId) => {
     if (!seller) {
         throw createError("Seller profile not found", 404);
     }
+
+    return seller;
+};
+
+export const updateMySellerProfile = async (userId, data) => {
+    const seller = await Seller.findOne({ user: userId }).populate(
+        "plan",
+        "name price limits"
+    );
+
+    if (!seller) {
+        throw createError("Seller profile not found", 404);
+    }
+
+    if (seller.status !== "approved") {
+        throw createError(
+            "Only approved sellers can update store profile details",
+            403
+        );
+    }
+
+    if (data.logo !== undefined) {
+        seller.logo = data.logo;
+    }
+    if (data.description !== undefined) {
+        seller.description = data.description;
+    }
+    if (data.contactEmail !== undefined) {
+        seller.contactEmail = data.contactEmail;
+    }
+    if (data.phone !== undefined) {
+        seller.phone = data.phone;
+    }
+    if (data.address !== undefined) {
+        seller.address = {
+            street: data.address.street ?? seller.address?.street ?? "",
+            city: data.address.city ?? seller.address?.city ?? "",
+            state: data.address.state ?? seller.address?.state ?? "",
+            country: data.address.country ?? seller.address?.country ?? "",
+            postalCode:
+                data.address.postalCode ?? seller.address?.postalCode ?? "",
+        };
+    }
+
+    await seller.save();
 
     return seller;
 };

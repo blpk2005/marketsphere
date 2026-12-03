@@ -7,7 +7,7 @@ export const getWishlist = async (userId) => {
         match: { status: "active" },
         populate: {
             path: "seller",
-            select: "storeName slug status",
+            select: "storeName slug logo status",
         },
     });
 

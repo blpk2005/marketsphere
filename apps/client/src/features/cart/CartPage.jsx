@@ -6,7 +6,6 @@ import {
     Minus,
     Plus,
     ShoppingCart,
-    Store,
     Trash2,
 } from "lucide-react";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
@@ -19,6 +18,7 @@ import {
 import { formatCurrency } from "../../lib/utils.js";
 import { getApiErrorMessage } from "../../lib/api.js";
 import { ProductImage } from "../../components/common/ProductImage.jsx";
+import { StoreLogo } from "../../components/common/StoreLogo.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Badge } from "../../components/ui/Badge.jsx";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog.jsx";
@@ -119,6 +119,7 @@ export function CartPage() {
             sellerGroupsMap.set(sellerId, {
                 sellerId,
                 storeName,
+                storeLogo: product?.seller?.logo || "",
                 subtotal: 0,
                 entries: [],
             });
@@ -190,9 +191,10 @@ export function CartPage() {
                         >
                             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-3">
                                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                                    <Store
-                                        className="h-4 w-4 text-slate-500"
-                                        aria-hidden="true"
+                                    <StoreLogo
+                                        logo={group.storeLogo}
+                                        storeName={group.storeName}
+                                        size="sm"
                                     />
                                     <span>Sold by {group.storeName}</span>
                                 </div>

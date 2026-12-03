@@ -1,8 +1,12 @@
-import { CreditCard, Info, Store } from "lucide-react";
+import { CreditCard, Store, Trash2 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
+import { useUpdateSellerProfile } from "./useSeller.js";
+import { uploadService } from "../../services/upload.service.js";
 import { formatCurrency, formatDate } from "../../lib/utils.js";
 import { StatusBadge } from "../../components/ui/Badge.jsx";
+import { Button } from "../../components/ui/Button.jsx";
+import { ImageDropzone } from "../../components/common/ImageDropzone.jsx";
 import {
     Card,
     CardContent,
@@ -14,6 +18,7 @@ import {
 export function SellerStorePage() {
     useDocumentTitle("Store Profile");
     const { sellerProfile } = useAuth();
+    const updateProfile = useUpdateSellerProfile();
     const address = sellerProfile?.address || {};
 
     return (
@@ -77,13 +82,60 @@ export function SellerStorePage() {
                         </p>
                     </div>
 
-                    <div>
+                    <div className="sm:col-span-2 space-y-3">
                         <p className="text-xs font-medium text-slate-500">
-                            Logo URL
+                            Store Logo
                         </p>
-                        <p className="mt-1 truncate text-slate-700">
-                            {sellerProfile?.logo || "Not configured"}
-                        </p>
+                        {sellerProfile?.logo && (
+                            <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                                <img
+                                    src={sellerProfile.logo}
+                                    alt={`${sellerProfile.storeName || "Store"} logo`}
+                                    className="h-16 w-16 rounded-lg border border-slate-200 bg-white object-cover"
+                                />
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-sm font-medium text-slate-800">
+                                        Current store logo
+                                    </p>
+                                    <p className="text-xs text-slate-500">
+                                        Displayed on your storefront and product
+                                        listings
+                                    </p>
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled={updateProfile.isPending}
+                                    aria-label="Remove store logo"
+                                    onClick={() =>
+                                        updateProfile.mutate({ logo: "" })
+                                    }
+                                >
+                                    <Trash2
+                                        className="h-4 w-4 text-red-600"
+                                        aria-hidden="true"
+                                    />
+                                </Button>
+                            </div>
+                        )}
+
+                        <ImageDropzone
+                            label="Drag & drop a new store logo, or click to browse"
+                            hint="Uploads to Cloudinary and updates your store logo immediately (JPG, PNG, WEBP, AVIF, GIF · max 5 MB)."
+                            multiple={false}
+                            maxFiles={1}
+                            disabled={updateProfile.isPending}
+                            onFilesSelected={async ([file], onProgress) => {
+                                const uploaded =
+                                    await uploadService.uploadSellerLogo(file, {
+                                        onProgress,
+                                    });
+                                await updateProfile.mutateAsync({
+                                    logo: uploaded.url,
+                                });
+                            }}
+                        />
                     </div>
 
                     <div>
@@ -104,18 +156,6 @@ export function SellerStorePage() {
                     </div>
                 </CardContent>
             </Card>
-
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-                <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                />
-                <p>
-                    Store profile editing is read-only because the backend does
-                    not currently expose a <code>PATCH /api/sellers/me</code>{" "}
-                    update endpoint.
-                </p>
-            </div>
         </div>
     );
 }
@@ -145,9 +185,6 @@ export function SellerSubscriptionPage() {
                         />
                         Current Plan: {plan?.name || "Free"}
                     </CardTitle>
-                    <CardDescription>
-                        Retrieved from <code>GET /api/sellers/me</code>
-                    </CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-4 sm:grid-cols-3">
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -176,21 +213,6 @@ export function SellerSubscriptionPage() {
                     </div>
                 </CardContent>
             </Card>
-
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-                <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                />
-                <p>
-                    Additional plan tiers (Pro/Business), subscription
-                    start/end dates, and self-serve upgrade/checkout APIs are
-                    not yet exposed by the backend.{" "}
-                    <code>GET /api/sellers/me</code> currently returns{" "}
-                    <code>plan.name</code>, <code>plan.price</code>, and{" "}
-                    <code>plan.limits</code>.
-                </p>
-            </div>
         </div>
     );
 }

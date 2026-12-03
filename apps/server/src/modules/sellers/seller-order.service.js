@@ -207,6 +207,12 @@ export const updateSellerOrderItemStatus = async ({
             order.orderStatus = deriveOrderStatus(order.items);
             if (order.orderStatus === "cancelled") {
                 order.paymentStatus = "refunded";
+            } else if (
+                order.orderStatus === "delivered" &&
+                order.paymentMethod === "cod" &&
+                order.paymentStatus === "pending"
+            ) {
+                order.paymentStatus = "paid";
             }
 
             await order.save({ session });

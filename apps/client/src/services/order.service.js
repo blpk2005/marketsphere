@@ -1,10 +1,10 @@
 import { api } from "../lib/api.js";
 
 export const orderService = {
-    async checkout({ shippingAddress, idempotencyKey }) {
+    async checkout({ shippingAddress, paymentMethod = "simulated", idempotencyKey }) {
         const { data } = await api.post(
             "/orders/checkout",
-            { shippingAddress },
+            { shippingAddress, paymentMethod },
             {
                 headers: {
                     "Idempotency-Key": idempotencyKey,

@@ -17,4 +17,11 @@ export const categoryService = {
         const { data } = await api.patch(`/categories/${id}`, payload);
         return data;
     },
+
+    async reviewCategory(id, action) {
+        const { data } = await api.patch(`/categories/${id}/review`, {
+            action,
+        });
+        return data;
+    },
 };

@@ -1,7 +1,12 @@
-import "dotenv/config";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
 import mongoose from "mongoose";
 import app from "./app.js";
 import connectDB from "./config/db.js";
+
+dotenv.config({
+    path: fileURLToPath(new URL("../.env", import.meta.url)),
+});
 
 const REQUIRED_ENV_VARS = ["MONGO_URI", "JWT_SECRET"];
 

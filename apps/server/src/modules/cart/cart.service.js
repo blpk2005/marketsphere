@@ -20,7 +20,7 @@ export const getCart = async (userId) => {
         select: "name slug images variants seller status",
         populate: {
             path: "seller",
-            select: "storeName slug status",
+            select: "storeName slug logo status",
         },
     });
 

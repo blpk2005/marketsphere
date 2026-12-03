@@ -7,6 +7,7 @@ import {
     Seller,
     Order,
     InventoryHistory,
+    AnalyticsEvent,
 } from "../index.js";
 import { assertValidObjectId, createError } from "../../utils/appError.js";
 
@@ -16,7 +17,12 @@ const stripIdempotencyKey = (order) => {
     return obj;
 };
 
-export const checkout = async (userId, shippingAddress, idempotencyKey) => {
+export const checkout = async (
+    userId,
+    shippingAddress,
+    idempotencyKey,
+    paymentMethod = "simulated"
+) => {
     const normalizedKey =
         typeof idempotencyKey === "string" ? idempotencyKey.trim() : "";
 
@@ -169,8 +175,9 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
                         shippingFee: 0,
                         discount: 0,
                         totalAmount: subtotal,
-                        paymentMethod: "simulated",
-                        paymentStatus: "paid",
+                        paymentMethod,
+                        paymentStatus:
+                            paymentMethod === "cod" ? "pending" : "paid",
                         orderStatus: "confirmed",
                         idempotencyKey: normalizedKey,
                     },
@@ -179,6 +186,24 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
             );
 
             await InventoryHistory.insertMany(historyEntries, { session });
+
+            const purchaseEvents = orderItems.map((item) => ({
+                eventType: "purchase",
+                product: item.product,
+                seller: item.seller,
+                user: userId,
+                idempotencyKey: `purchase:${orderId}:${item.variantId}`,
+                metadata: {
+                    orderId,
+                    orderNumber: order.orderNumber,
+                    variantId: item.variantId,
+                    quantity: item.quantity,
+                    lineTotal: item.lineTotal,
+                },
+                occurredAt: new Date(),
+            }));
+
+            await AnalyticsEvent.insertMany(purchaseEvents, { session });
 
             await Cart.updateOne(
                 { user: userId },
@@ -210,7 +235,8 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
 export const getMyOrders = async (userId) => {
     return Order.find({ buyer: userId })
         .sort({ createdAt: -1 })
-        .select("-idempotencyKey");
+        .select("-idempotencyKey")
+        .populate("items.seller", "storeName slug logo");
 };
 
 export const getOrderById = async (userId, orderId) => {
@@ -219,7 +245,9 @@ export const getOrderById = async (userId, orderId) => {
     const order = await Order.findOne({
         _id: orderId,
         buyer: userId,
-    }).select("-idempotencyKey");
+    })
+        .select("-idempotencyKey")
+        .populate("items.seller", "storeName slug logo");
 
     if (!order) {
         throw createError("Order not found", 404);

@@ -1,11 +1,12 @@
 
 import express from "express";
-import { protect } from "../auth/auth.middleware.js";
-import { apply, getMine } from "./seller.controller.js";
+import { protect, authorize } from "../auth/auth.middleware.js";
+import { apply, getMine, updateMine } from "./seller.controller.js";
 
 const router = express.Router();
 
 router.post("/apply", protect, apply);
 router.get("/me", protect, getMine);
+router.patch("/me", protect, authorize("seller"), updateMine);
 
 export default router;

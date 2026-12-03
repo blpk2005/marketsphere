@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     Link,
     NavLink,
@@ -38,10 +38,13 @@ export function StorefrontLayout() {
     const { track } = useAnalytics();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    const [searchValue, setSearchValue] = useState(
-        searchParams.get("search") || ""
-    );
+    const urlSearch = searchParams.get("search") || "";
+    const [searchValue, setSearchValue] = useState(urlSearch);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+    useEffect(() => {
+        setSearchValue(urlSearch);
+    }, [urlSearch]);
 
     const { data: categories = [] } = useQuery({
         queryKey: queryKeys.categories.all(false),
@@ -80,9 +83,9 @@ export function StorefrontLayout() {
     };
 
     const handleLogout = async () => {
+        navigate("/", { replace: true });
         await logout();
         toast.success("Signed out successfully");
-        navigate("/");
     };
 
     return (
@@ -95,37 +98,37 @@ export function StorefrontLayout() {
             </a>
 
             {/* Top Utility Strip */}
-            <div className="border-b border-slate-800 bg-slate-900 text-xs text-slate-300">
+            <div className="border-b border-slate-800 bg-slate-900 text-sm text-slate-300">
                 <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2 sm:px-6 lg:px-8">
                     <p className="truncate">
                         Multi-vendor marketplace · Verified sellers &amp;
                         transparent inventory
                     </p>
-                    <div className="hidden items-center gap-4 sm:flex">
+                    <div className="hidden items-center gap-5 sm:flex">
                         {role === "admin" && (
                             <Link
                                 to="/admin"
-                                className="inline-flex items-center gap-1 font-medium text-amber-300 hover:text-amber-200"
+                                className="inline-flex items-center gap-1.5 font-medium text-amber-300 hover:text-amber-200"
                             >
-                                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                                 Admin Console
                             </Link>
                         )}
                         {role === "seller" && (
                             <Link
                                 to="/seller"
-                                className="inline-flex items-center gap-1 font-medium text-blue-300 hover:text-blue-200"
+                                className="inline-flex items-center gap-1.5 font-medium text-blue-300 hover:text-blue-200"
                             >
-                                <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                                <Store className="h-4 w-4" aria-hidden="true" />
                                 Seller Portal
                             </Link>
                         )}
                         {(!isAuthenticated || role === "buyer") && (
                             <Link
                                 to="/become-seller"
-                                className="inline-flex items-center gap-1 font-medium text-slate-200 hover:text-white"
+                                className="inline-flex items-center gap-1.5 font-medium text-slate-200 hover:text-white"
                             >
-                                <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                                <Store className="h-4 w-4" aria-hidden="true" />
                                 {sellerProfile ? (
                                     <span className="inline-flex items-center gap-1.5">
                                         Seller Application
@@ -163,13 +166,13 @@ export function StorefrontLayout() {
 
                     <nav
                         aria-label="Primary links"
-                        className="hidden items-center gap-1 lg:flex"
+                        className="hidden items-center gap-1.5 lg:flex"
                     >
                         <NavLink
                             to="/"
                             end
                             className={({ isActive }) =>
-                                `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                                `rounded-lg px-3.5 py-2 text-base font-semibold transition-colors ${
                                     isActive
                                         ? "bg-blue-50 text-blue-700"
                                         : "text-slate-700 hover:bg-slate-100"
@@ -181,7 +184,7 @@ export function StorefrontLayout() {
                         <NavLink
                             to="/products"
                             className={({ isActive }) =>
-                                `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                                `rounded-lg px-3.5 py-2 text-base font-semibold transition-colors ${
                                     isActive
                                         ? "bg-blue-50 text-blue-700"
                                         : "text-slate-700 hover:bg-slate-100"
@@ -227,12 +230,12 @@ export function StorefrontLayout() {
                                 <Link
                                     to="/wishlist"
                                     aria-label={`Wishlist (${wishlistCount} items)`}
-                                    className="relative inline-flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                                    className="relative inline-flex h-10 items-center gap-2 rounded-xl px-3 text-base font-medium text-slate-700 hover:bg-slate-100"
                                 >
                                     <Heart className="h-5 w-5" aria-hidden="true" />
                                     <span className="hidden xl:inline">Wishlist</span>
                                     {wishlistCount > 0 && (
-                                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-900 px-1.5 text-[11px] font-semibold text-white">
+                                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-900 px-1.5 text-xs font-semibold text-white">
                                             {wishlistCount}
                                         </span>
                                     )}
@@ -241,7 +244,7 @@ export function StorefrontLayout() {
                                 <Link
                                     to="/cart"
                                     aria-label={`Cart (${cartItemCount} items)`}
-                                    className="relative inline-flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                                    className="relative inline-flex h-10 items-center gap-2 rounded-xl px-3 text-base font-medium text-slate-700 hover:bg-slate-100"
                                 >
                                     <ShoppingCart
                                         className="h-5 w-5"
@@ -249,7 +252,7 @@ export function StorefrontLayout() {
                                     />
                                     <span className="hidden xl:inline">Cart</span>
                                     {cartItemCount > 0 && (
-                                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 text-[11px] font-semibold text-white">
+                                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 text-xs font-semibold text-white">
                                             {cartItemCount}
                                         </span>
                                     )}
@@ -264,14 +267,14 @@ export function StorefrontLayout() {
                                         type="button"
                                         onClick={toggle}
                                         aria-expanded={open}
-                                        className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                                        className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-base font-medium text-slate-800 hover:bg-slate-50"
                                     >
-                                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700">
+                                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-700">
                                             {user?.name?.charAt(0)?.toUpperCase() || (
-                                                <User className="h-3.5 w-3.5" />
+                                                <User className="h-4 w-4" />
                                             )}
                                         </span>
-                                        <span className="hidden max-w-28 truncate sm:inline">
+                                        <span className="hidden max-w-32 truncate sm:inline">
                                             {user?.name}
                                         </span>
                                         <ChevronDown
@@ -378,12 +381,12 @@ export function StorefrontLayout() {
                         ) : (
                             <div className="flex items-center gap-2">
                                 <Link to="/login">
-                                    <Button variant="ghost" size="sm">
+                                    <Button variant="ghost" size="md">
                                         Sign in
                                     </Button>
                                 </Link>
                                 <Link to="/register">
-                                    <Button size="sm">Create account</Button>
+                                    <Button size="md">Create account</Button>
                                 </Link>
                             </div>
                         )}
@@ -424,12 +427,12 @@ export function StorefrontLayout() {
                     aria-label="Product categories"
                     className="hidden border-t border-slate-100 bg-slate-50/70 lg:block"
                 >
-                    <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8">
+                    <div className="mx-auto flex max-w-7xl items-center gap-1.5 overflow-x-auto px-4 py-2.5 sm:px-6 lg:px-8">
                         <NavLink
                             to="/products"
                             end
                             className={({ isActive }) =>
-                                `shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                                `shrink-0 rounded-lg px-3.5 py-1.5 text-[15px] font-medium transition-colors ${
                                     isActive && !searchParams.get("category")
                                         ? "bg-slate-900 text-white"
                                         : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
@@ -445,7 +448,7 @@ export function StorefrontLayout() {
                                 <Link
                                     key={cat._id}
                                     to={`/products?category=${cat._id}`}
-                                    className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                                    className={`shrink-0 rounded-lg px-3.5 py-1.5 text-[15px] font-medium transition-colors ${
                                         active
                                             ? "bg-slate-900 text-white"
                                             : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
@@ -468,14 +471,14 @@ export function StorefrontLayout() {
                             <Link
                                 to="/"
                                 onClick={() => setMobileMenuOpen(false)}
-                                className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100"
+                                className="block rounded-lg px-3 py-2 text-base font-medium text-slate-800 hover:bg-slate-100"
                             >
                                 Home
                             </Link>
                             <Link
                                 to="/products"
                                 onClick={() => setMobileMenuOpen(false)}
-                                className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100"
+                                className="block rounded-lg px-3 py-2 text-base font-medium text-slate-800 hover:bg-slate-100"
                             >
                                 Shop All Products
                             </Link>
@@ -484,7 +487,7 @@ export function StorefrontLayout() {
                                     key={cat._id}
                                     to={`/products?category=${cat._id}`}
                                     onClick={() => setMobileMenuOpen(false)}
-                                    className="block rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
+                                    className="block rounded-lg px-3 py-2 text-base text-slate-600 hover:bg-slate-100"
                                 >
                                     {cat.name}
                                 </Link>
@@ -494,7 +497,7 @@ export function StorefrontLayout() {
                                     <Link
                                         to="/seller"
                                         onClick={() => setMobileMenuOpen(false)}
-                                        className="block rounded-lg px-3 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50"
+                                        className="block rounded-lg px-3 py-2 text-base font-medium text-blue-600 hover:bg-blue-50"
                                     >
                                         Seller Portal
                                     </Link>
@@ -503,7 +506,7 @@ export function StorefrontLayout() {
                                     <Link
                                         to="/admin"
                                         onClick={() => setMobileMenuOpen(false)}
-                                        className="block rounded-lg px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-50"
+                                        className="block rounded-lg px-3 py-2 text-base font-medium text-amber-700 hover:bg-amber-50"
                                     >
                                         Admin Dashboard
                                     </Link>
@@ -512,7 +515,7 @@ export function StorefrontLayout() {
                                     <Link
                                         to="/become-seller"
                                         onClick={() => setMobileMenuOpen(false)}
-                                        className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                                        className="block rounded-lg px-3 py-2 text-base font-medium text-slate-700 hover:bg-slate-100"
                                     >
                                         Sell on MarketSphere
                                     </Link>

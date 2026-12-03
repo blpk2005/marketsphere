@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { z } from "zod";
-import { Seller, User, Product } from "../index.js";
+import { Seller, User, Product, Category } from "../index.js";
 import { assertValidObjectId, createError } from "../../utils/appError.js";
 
 const reviewSellerSchema = z.object({
@@ -193,6 +193,75 @@ export const updateSellerStatus = async (req, res, next) => {
     }
 };
 
+export const listUsers = async (req, res, next) => {
+    try {
+        const { page, limit, skip } = parsePagination(req.query);
+        const filter = {};
+
+        if (
+            typeof req.query.role === "string" &&
+            ["buyer", "seller", "admin"].includes(req.query.role)
+        ) {
+            filter.role = req.query.role;
+        }
+
+        if (typeof req.query.status === "string") {
+            if (req.query.status === "active") {
+                filter.isActive = true;
+            } else if (req.query.status === "inactive") {
+                filter.isActive = false;
+            }
+        }
+
+        if (typeof req.query.search === "string" && req.query.search.trim()) {
+            const escaped = req.query.search
+                .trim()
+                .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const regex = new RegExp(escaped, "i");
+            filter.$or = [{ name: regex }, { email: regex }];
+        }
+
+        const [users, total] = await Promise.all([
+            User.find(filter)
+                .select("name email role isActive avatar isEmailVerified createdAt")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+            User.countDocuments(filter),
+        ]);
+
+        let sellerByUserId = new Map();
+        if (users.length > 0) {
+            const userIds = users.map((u) => u._id);
+            const sellers = await Seller.find({ user: { $in: userIds } })
+                .select("user storeName slug logo status")
+                .lean();
+            sellerByUserId = new Map(
+                sellers.map((s) => [String(s.user), s])
+            );
+        }
+
+        const enrichedUsers = users.map((user) => ({
+            ...user,
+            sellerProfile: sellerByUserId.get(String(user._id)) || null,
+        }));
+
+        res.json({
+            success: true,
+            users: enrichedUsers,
+            pagination: {
+                total,
+                page,
+                limit,
+                totalPages: Math.ceil(total / limit),
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 export const updateUserStatus = async (req, res, next) => {
     try {
         assertValidObjectId(req.params.id, "user ID");
@@ -261,7 +330,8 @@ export const listPendingProducts = async (req, res, next) => {
         const [products, total] = await Promise.all([
             Product.find({ status: "pending" })
                 .populate("seller", "storeName slug")
-                .populate("category", "name")
+                .populate("category", "name slug isActive approvalStatus")
+                .populate("categories", "name slug isActive approvalStatus")
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -317,6 +387,26 @@ export const reviewProduct = async (req, res, next) => {
                 : "";
 
         await product.save();
+
+        if (action === "approve") {
+            const catIds = [
+                ...(Array.isArray(product.categories)
+                    ? product.categories
+                    : []),
+                ...(product.category ? [product.category] : []),
+            ];
+            if (catIds.length > 0) {
+                await Category.updateMany(
+                    { _id: { $in: catIds }, approvalStatus: "pending" },
+                    {
+                        $set: {
+                            approvalStatus: "approved",
+                            isActive: true,
+                        },
+                    }
+                );
+            }
+        }
 
         res.json({
             success: true,

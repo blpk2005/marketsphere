@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Heart, Store } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useAnalytics } from "../../hooks/useAnalytics.js";
 import { useToggleWishlist, useWishlist } from "../wishlist/useWishlist.js";
 import { formatCurrency } from "../../lib/utils.js";
 import { ProductImage } from "../../components/common/ProductImage.jsx";
+import { StoreLogo } from "../../components/common/StoreLogo.jsx";
 import { Badge } from "../../components/ui/Badge.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 
@@ -15,6 +17,12 @@ export function ProductCard({ product }) {
     const navigate = useNavigate();
     const { data: wishlist } = useWishlist();
     const toggleWishlist = useToggleWishlist();
+    const [imageIdx, setImageIdx] = useState(0);
+
+    const images = product.images || [];
+    const safeImageIdx =
+        images.length > 0 ? imageIdx % images.length : 0;
+    const currentImage = images[safeImageIdx];
 
     const activeVariants = (product.variants || []).filter(
         (v) => v.isActive !== false
@@ -83,11 +91,57 @@ export function ProductCard({ product }) {
                     className="block h-full w-full"
                 >
                     <ProductImage
-                        src={product.images?.[0]?.url}
-                        alt={product.images?.[0]?.alt || product.name}
+                        src={currentImage?.url}
+                        alt={currentImage?.alt || product.name}
                         className="h-full w-full transition-transform duration-300 group-hover:scale-105"
                     />
                 </Link>
+
+                {images.length > 1 && (
+                    <>
+                        <div className="pointer-events-none absolute inset-x-2 top-1/2 z-10 flex -translate-y-1/2 items-center justify-between opacity-95 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setImageIdx(
+                                        (prev) =>
+                                            (prev - 1 + images.length) %
+                                            images.length
+                                    );
+                                }}
+                                aria-label={`Previous image of ${product.name}`}
+                                className="pointer-events-auto flex h-7 w-7 touch-manipulation items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-800 shadow-sm hover:bg-white hover:text-blue-600"
+                            >
+                                <ChevronLeft
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setImageIdx(
+                                        (prev) => (prev + 1) % images.length
+                                    );
+                                }}
+                                aria-label={`Next image of ${product.name}`}
+                                className="pointer-events-auto flex h-7 w-7 touch-manipulation items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-800 shadow-sm hover:bg-white hover:text-blue-600"
+                            >
+                                <ChevronRight
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        </div>
+                        <span className="pointer-events-none absolute bottom-2 right-2.5 rounded-full bg-slate-900/70 px-2 py-0.5 text-[10px] font-semibold text-white">
+                            {safeImageIdx + 1}/{images.length}
+                        </span>
+                    </>
+                )}
 
                 <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
                     {hasDiscount && discountPercent > 0 && (
@@ -134,9 +188,15 @@ export function ProductCard({ product }) {
                         {product.brand || product.category?.name || "Marketplace"}
                     </span>
                     {product.seller?.storeName && (
-                        <span className="inline-flex shrink-0 items-center gap-1 truncate text-slate-500">
-                            <Store className="h-3 w-3" aria-hidden="true" />
-                            {product.seller.storeName}
+                        <span className="inline-flex min-w-0 shrink-0 items-center gap-1.5 text-slate-500">
+                            <StoreLogo
+                                logo={product.seller.logo}
+                                storeName={product.seller.storeName}
+                                size="xs"
+                            />
+                            <span className="truncate">
+                                {product.seller.storeName}
+                            </span>
                         </span>
                     )}
                 </div>

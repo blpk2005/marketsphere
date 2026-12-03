@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import { getApiErrorMessage, getApiFieldErrors } from "../../lib/api.js";
+import { getPostLoginPath } from "../../lib/utils.js";
 import { Logo } from "../../components/common/Logo.jsx";
 import { Input } from "../../components/ui/Input.jsx";
 import { Button } from "../../components/ui/Button.jsx";
@@ -41,19 +42,10 @@ export function LoginPage() {
             const result = await login(values);
             toast.success(`Welcome back, ${result.user.name}`);
 
-            const fromPath = location.state?.from?.pathname;
-            if (fromPath) {
-                navigate(fromPath, { replace: true });
-                return;
-            }
-
-            if (result.user.role === "admin") {
-                navigate("/admin", { replace: true });
-            } else if (result.user.role === "seller") {
-                navigate("/seller", { replace: true });
-            } else {
-                navigate("/", { replace: true });
-            }
+            navigate(
+                getPostLoginPath(result.user.role, location.state?.from),
+                { replace: true }
+            );
         } catch (error) {
             const fieldErrors = getApiFieldErrors(error);
             for (const [field, message] of Object.entries(fieldErrors)) {

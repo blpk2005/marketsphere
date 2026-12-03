@@ -68,6 +68,7 @@ export const getMarketplaceAnalytics = async () => {
             cartAdds: events.cart_add || 0,
             checkouts:
                 (events.checkout || 0) + (events.checkout_started || 0),
+            purchases: events.purchase || 0,
         },
     };
 };

@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const API_BASE_URL =
-    import.meta.env.VITE_API_URL || "http://localhost:5001/api";
+    import.meta.env?.VITE_API_URL || "http://localhost:5001/api";
 
 export const UNAUTHORIZED_EVENT = "marketsphere:unauthorized";
 
@@ -11,7 +11,19 @@ export const api = axios.create({
     timeout: 15000,
     headers: {
         "Content-Type": "application/json",
+        "X-Requested-With": "XMLHttpRequest",
     },
+});
+
+api.interceptors.request.use((config) => {
+    if (
+        typeof FormData !== "undefined" &&
+        config.data instanceof FormData &&
+        config.headers
+    ) {
+        delete config.headers["Content-Type"];
+    }
+    return config;
 });
 
 api.interceptors.response.use(

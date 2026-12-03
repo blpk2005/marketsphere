@@ -4,6 +4,7 @@ import { protect, authorize } from "../auth/auth.middleware.js";
 import {
     listSellerApplications,
     listSellers,
+    listUsers,
     reviewSellerApplication,
     updateSellerStatus,
     updateUserStatus,
@@ -25,6 +26,7 @@ router.get("/sellers", listSellers);
 router.patch("/sellers/:id/status", updateSellerStatus);
 
 // User moderation
+router.get("/users", listUsers);
 router.patch("/users/:id/status", updateUserStatus);
 
 // Product moderation

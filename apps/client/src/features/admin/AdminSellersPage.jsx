@@ -21,6 +21,7 @@ import { formatDate } from "../../lib/utils.js";
 import { getApiErrorMessage } from "../../lib/api.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Select } from "../../components/ui/Select.jsx";
+import { StoreLogo } from "../../components/common/StoreLogo.jsx";
 import { StatusBadge } from "../../components/ui/Badge.jsx";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import {
@@ -171,12 +172,21 @@ export function AdminSellersPage() {
                                 {applications.map((seller) => (
                                     <TableRow key={seller._id}>
                                         <TableCell>
-                                            <p className="font-semibold text-slate-900">
-                                                {seller.storeName}
-                                            </p>
-                                            <p className="font-mono text-xs text-slate-500">
-                                                {seller.slug}
-                                            </p>
+                                            <div className="flex items-center gap-2.5">
+                                                <StoreLogo
+                                                    logo={seller.logo}
+                                                    storeName={seller.storeName}
+                                                    size="sm"
+                                                />
+                                                <div>
+                                                    <p className="font-semibold text-slate-900">
+                                                        {seller.storeName}
+                                                    </p>
+                                                    <p className="font-mono text-xs text-slate-500">
+                                                        {seller.slug}
+                                                    </p>
+                                                </div>
+                                            </div>
                                         </TableCell>
                                         <TableCell>
                                             <p className="font-medium text-slate-900">
@@ -342,12 +352,23 @@ export function AdminSellersPage() {
                                     {sellers.map((seller) => (
                                         <TableRow key={seller._id}>
                                             <TableCell>
-                                                <p className="font-semibold text-slate-900">
-                                                    {seller.storeName}
-                                                </p>
-                                                <p className="font-mono text-xs text-slate-500">
-                                                    {seller.slug}
-                                                </p>
+                                                <div className="flex items-center gap-2.5">
+                                                    <StoreLogo
+                                                        logo={seller.logo}
+                                                        storeName={
+                                                            seller.storeName
+                                                        }
+                                                        size="sm"
+                                                    />
+                                                    <div>
+                                                        <p className="font-semibold text-slate-900">
+                                                            {seller.storeName}
+                                                        </p>
+                                                        <p className="font-mono text-xs text-slate-500">
+                                                            {seller.slug}
+                                                        </p>
+                                                    </div>
+                                                </div>
                                             </TableCell>
                                             <TableCell>
                                                 <p className="font-medium text-slate-900">

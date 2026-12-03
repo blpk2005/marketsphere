@@ -49,3 +49,57 @@ export const getAnalyticsSessionId = () => {
         return createIdempotencyKey();
     }
 };
+
+export const getDefaultRoleHome = (role) => {
+    if (role === "admin") return "/admin";
+    if (role === "seller") return "/seller";
+    return "/";
+};
+
+export const getPostLoginPath = (role, fromLocation) => {
+    const defaultHome = getDefaultRoleHome(role);
+    const pathname =
+        typeof fromLocation === "string"
+            ? fromLocation
+            : fromLocation?.pathname;
+
+    if (
+        !pathname ||
+        pathname === "/login" ||
+        pathname === "/register" ||
+        pathname === "/unauthorized"
+    ) {
+        return defaultHome;
+    }
+
+    const isBuyerOnly =
+        pathname === "/cart" ||
+        pathname === "/wishlist" ||
+        pathname === "/checkout" ||
+        pathname === "/orders" ||
+        pathname.startsWith("/orders/");
+    if (isBuyerOnly && role !== "buyer") {
+        return defaultHome;
+    }
+
+    const isAdminOnly =
+        pathname === "/admin" || pathname.startsWith("/admin/");
+    if (isAdminOnly && role !== "admin") {
+        return defaultHome;
+    }
+
+    const isSellerApplicantRoute =
+        pathname === "/seller/apply" || pathname === "/seller/pending";
+    const isSellerOnly =
+        !isSellerApplicantRoute &&
+        (pathname === "/seller" || pathname.startsWith("/seller/"));
+    if (isSellerOnly && role !== "seller") {
+        return defaultHome;
+    }
+
+    const search =
+        typeof fromLocation === "object" && fromLocation?.search
+            ? fromLocation.search
+            : "";
+    return `${pathname}${search}`;
+};

@@ -52,6 +52,7 @@ export const queryKeys = {
     admin: {
         sellerApplications: (params) => ["admin", "seller-applications", params],
         sellers: (params) => ["admin", "sellers", params],
+        users: (params) => ["admin", "users", params],
         pendingProducts: (params) => ["admin", "pending-products", params],
         analytics: ["admin", "analytics"],
     },

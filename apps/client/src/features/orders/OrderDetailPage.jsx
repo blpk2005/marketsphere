@@ -4,13 +4,13 @@ import {
     CheckCircle2,
     CreditCard,
     MapPin,
-    Store,
 } from "lucide-react";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import { useOrderDetails } from "./useOrders.js";
 import { formatCurrency, formatDate } from "../../lib/utils.js";
 import { getApiErrorMessage } from "../../lib/api.js";
 import { ProductImage } from "../../components/common/ProductImage.jsx";
+import { StoreLogo } from "../../components/common/StoreLogo.jsx";
 import { StatusBadge } from "../../components/ui/Badge.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/Card.jsx";
@@ -188,14 +188,18 @@ export function OrderDetailPage() {
                                                     .join(" · ")}
                                             </span>
                                         )}
-                                        <span className="inline-flex items-center gap-1">
-                                            <Store
-                                                className="h-3 w-3"
-                                                aria-hidden="true"
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <StoreLogo
+                                                logo={item.seller?.logo}
+                                                storeName={
+                                                    item.seller?.storeName ||
+                                                    "Store"
+                                                }
+                                                size="xs"
                                             />
-                                            Seller ID:{" "}
-                                            <span className="font-mono">
-                                                {String(item.seller).slice(-6)}
+                                            <span>
+                                                {item.seller?.storeName ||
+                                                    `Store #${String(item.seller?._id || item.seller || "").slice(-6)}`}
                                             </span>
                                         </span>
                                     </div>
@@ -255,8 +259,10 @@ export function OrderDetailPage() {
                     <CardContent className="space-y-2.5 text-sm">
                         <div className="flex justify-between text-slate-600">
                             <span>Payment Method</span>
-                            <span className="font-medium capitalize text-slate-900">
-                                {order.paymentMethod}
+                            <span className="font-medium text-slate-900">
+                                {order.paymentMethod === "cod"
+                                    ? "Cash on Delivery"
+                                    : "Online Payment"}
                             </span>
                         </div>
                         <div className="flex justify-between text-slate-600">

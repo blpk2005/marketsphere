@@ -4,7 +4,6 @@ import {
     ArrowRight,
     Clock,
     DollarSign,
-    Info,
     Package,
     ShoppingBag,
     Store,
@@ -93,6 +92,7 @@ export function AdminDashboardPage() {
         { name: "Wishlist", count: events.wishlistAdds || 0 },
         { name: "Cart Adds", count: events.cartAdds || 0 },
         { name: "Checkouts", count: events.checkouts || 0 },
+        { name: "Purchases", count: events.purchases || 0 },
     ];
 
     const sellerDistributionData = [
@@ -418,18 +418,6 @@ export function AdminDashboardPage() {
                         )}
                     </CardContent>
                 </Card>
-            </div>
-
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-                <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                />
-                <p>
-                    Buyer-only counts, active-product-only counts, and
-                    time-series growth charts are not returned separately by{" "}
-                    <code>GET /api/admin/analytics</code>.
-                </p>
             </div>
         </div>
     );

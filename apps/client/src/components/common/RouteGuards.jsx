@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
+import { getPostLoginPath } from "../../lib/utils.js";
 import { PageLoader } from "../feedback/Skeleton.jsx";
 
 export function ProtectedRoute() {
@@ -38,15 +39,19 @@ export function RoleRoute({ allowedRoles = [] }) {
 
 export function GuestOnlyRoute() {
     const { isAuthenticated, isLoading, role } = useAuth();
+    const location = useLocation();
 
     if (isLoading) {
         return <PageLoader label="Loading..." />;
     }
 
     if (isAuthenticated) {
-        if (role === "admin") return <Navigate to="/admin" replace />;
-        if (role === "seller") return <Navigate to="/seller" replace />;
-        return <Navigate to="/" replace />;
+        return (
+            <Navigate
+                to={getPostLoginPath(role, location.state?.from)}
+                replace
+            />
+        );
     }
 
     return <Outlet />;

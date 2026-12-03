@@ -49,6 +49,24 @@ export const useApplyAsSeller = () => {
     });
 };
 
+export const useUpdateSellerProfile = () => {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: sellerService.updateMyProfile,
+        onSuccess: async (seller) => {
+            qc.setQueryData(queryKeys.seller.me, seller);
+            await qc.invalidateQueries({ queryKey: queryKeys.seller.me });
+            toast.success("Store profile updated");
+        },
+        onError: (error) => {
+            toast.error(
+                getApiErrorMessage(error, "Could not update store profile")
+            );
+        },
+    });
+};
+
 export const useSellerDashboard = () => {
     return useQuery({
         queryKey: queryKeys.seller.dashboard,

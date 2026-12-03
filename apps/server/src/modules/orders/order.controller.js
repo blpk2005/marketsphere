@@ -12,14 +12,19 @@ const shippingSchema = z.object({
     country: z.string().trim().min(2).max(100),
 });
 
+const checkoutSchema = z.object({
+    shippingAddress: shippingSchema,
+    paymentMethod: z.enum(["simulated", "cod"]).optional().default("simulated"),
+});
+
 export const checkout = async (req, res, next) => {
     try {
-        const validation = shippingSchema.safeParse(req.body?.shippingAddress);
+        const validation = checkoutSchema.safeParse(req.body || {});
 
         if (!validation.success) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid shipping address",
+                message: "Invalid checkout details",
                 errors: validation.error.flatten(),
             });
         }
@@ -28,8 +33,9 @@ export const checkout = async (req, res, next) => {
 
         const order = await orderService.checkout(
             req.user._id,
-            validation.data,
-            idempotencyKey
+            validation.data.shippingAddress,
+            idempotencyKey,
+            validation.data.paymentMethod
         );
 
         res.status(201).json({

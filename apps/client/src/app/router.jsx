@@ -11,50 +11,32 @@ import {
     NotFoundPage,
     UnauthorizedPage,
 } from "../components/common/StatusPages.jsx";
-import { LoginPage } from "../features/auth/LoginPage.jsx";
-import { RegisterPage } from "../features/auth/RegisterPage.jsx";
 import { HomePage } from "../features/buyer/HomePage.jsx";
-import { AccountPage } from "../features/buyer/AccountPage.jsx";
 import { ProductListPage } from "../features/products/ProductListPage.jsx";
 import { ProductDetailPage } from "../features/products/ProductDetailPage.jsx";
-import { CartPage } from "../features/cart/CartPage.jsx";
-import { WishlistPage } from "../features/wishlist/WishlistPage.jsx";
-import { CheckoutPage } from "../features/orders/CheckoutPage.jsx";
-import { OrdersPage } from "../features/orders/OrdersPage.jsx";
-import { OrderDetailPage } from "../features/orders/OrderDetailPage.jsx";
-import { SellerApplicationPage } from "../features/seller/SellerApplicationPage.jsx";
-import { SellerPendingPage } from "../features/seller/SellerPendingPage.jsx";
-import { SellerDashboardPage } from "../features/seller/SellerDashboardPage.jsx";
-import { SellerProductsPage } from "../features/seller/SellerProductsPage.jsx";
-import {
-    SellerProductCreatePage,
-    SellerProductEditPage,
-} from "../features/seller/SellerProductPages.jsx";
-import { SellerInventoryPage } from "../features/seller/SellerInventoryPage.jsx";
-import { SellerOrdersPage } from "../features/seller/SellerOrdersPage.jsx";
-import { SellerOrderDetailPage } from "../features/seller/SellerOrderDetailPage.jsx";
-import { SellerAnalyticsPage } from "../features/seller/SellerAnalyticsPage.jsx";
-import {
-    SellerStorePage,
-    SellerSubscriptionPage,
-} from "../features/seller/SellerStoreAndPlanPages.jsx";
-import { AdminDashboardPage } from "../features/admin/AdminDashboardPage.jsx";
-import { AdminSellersPage } from "../features/admin/AdminSellersPage.jsx";
-import { AdminSellerDetailPage } from "../features/admin/AdminSellerDetailPage.jsx";
-import { AdminProductsPage } from "../features/admin/AdminProductsPage.jsx";
-import { AdminProductDetailPage } from "../features/admin/AdminProductDetailPage.jsx";
-import { AdminCategoriesPage } from "../features/admin/AdminCategoriesPage.jsx";
-import { AdminOrdersPage } from "../features/admin/AdminOrdersPage.jsx";
-import { AdminUsersPage } from "../features/admin/AdminUsersPage.jsx";
-import { AdminAnalyticsPage } from "../features/admin/AdminAnalyticsPage.jsx";
-import { AdminSettingsPage } from "../features/admin/AdminSettingsPage.jsx";
+import { RouteSuspense } from "./RouteSuspense.jsx";
+import * as pages from "./lazyPages.js";
 
 export const router = createBrowserRouter([
     {
         element: <GuestOnlyRoute />,
         children: [
-            { path: "/login", element: <LoginPage /> },
-            { path: "/register", element: <RegisterPage /> },
+            {
+                path: "/login",
+                element: (
+                    <RouteSuspense>
+                        <pages.LoginPage />
+                    </RouteSuspense>
+                ),
+            },
+            {
+                path: "/register",
+                element: (
+                    <RouteSuspense>
+                        <pages.RegisterPage />
+                    </RouteSuspense>
+                ),
+            },
         ],
     },
     {
@@ -70,20 +52,83 @@ export const router = createBrowserRouter([
             {
                 element: <RoleRoute allowedRoles={["buyer"]} />,
                 children: [
-                    { path: "/cart", element: <CartPage /> },
-                    { path: "/wishlist", element: <WishlistPage /> },
-                    { path: "/checkout", element: <CheckoutPage /> },
-                    { path: "/orders", element: <OrdersPage /> },
-                    { path: "/orders/:id", element: <OrderDetailPage /> },
+                    {
+                        path: "/cart",
+                        element: (
+                            <RouteSuspense>
+                                <pages.CartPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "/wishlist",
+                        element: (
+                            <RouteSuspense>
+                                <pages.WishlistPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "/checkout",
+                        element: (
+                            <RouteSuspense>
+                                <pages.CheckoutPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "/orders",
+                        element: (
+                            <RouteSuspense>
+                                <pages.OrdersPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "/orders/:id",
+                        element: (
+                            <RouteSuspense>
+                                <pages.OrderDetailPage />
+                            </RouteSuspense>
+                        ),
+                    },
                 ],
             },
             {
                 element: <ProtectedRoute />,
                 children: [
-                    { path: "/account", element: <AccountPage /> },
-                    { path: "/become-seller", element: <SellerApplicationPage /> },
-                    { path: "/seller/apply", element: <SellerApplicationPage /> },
-                    { path: "/seller/pending", element: <SellerPendingPage /> },
+                    {
+                        path: "/account",
+                        element: (
+                            <RouteSuspense>
+                                <pages.AccountPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "/become-seller",
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerApplicationPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "/seller/apply",
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerApplicationPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "/seller/pending",
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerPendingPage />
+                            </RouteSuspense>
+                        ),
+                    },
                 ],
             },
             { path: "/unauthorized", element: <UnauthorizedPage /> },
@@ -101,28 +146,93 @@ export const router = createBrowserRouter([
                         index: true,
                         element: <Navigate to="/seller/dashboard" replace />,
                     },
-                    { path: "dashboard", element: <SellerDashboardPage /> },
-                    { path: "products", element: <SellerProductsPage /> },
+                    {
+                        path: "dashboard",
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerDashboardPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "products",
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerProductsPage />
+                            </RouteSuspense>
+                        ),
+                    },
                     {
                         path: "products/new",
-                        element: <SellerProductCreatePage />,
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerProductCreatePage />
+                            </RouteSuspense>
+                        ),
                     },
                     {
                         path: "products/:id/edit",
-                        element: <SellerProductEditPage />,
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerProductEditPage />
+                            </RouteSuspense>
+                        ),
                     },
-                    { path: "inventory", element: <SellerInventoryPage /> },
-                    { path: "orders", element: <SellerOrdersPage /> },
+                    {
+                        path: "inventory",
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerInventoryPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "orders",
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerOrdersPage />
+                            </RouteSuspense>
+                        ),
+                    },
                     {
                         path: "orders/:id",
-                        element: <SellerOrderDetailPage />,
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerOrderDetailPage />
+                            </RouteSuspense>
+                        ),
                     },
-                    { path: "analytics", element: <SellerAnalyticsPage /> },
-                    { path: "store", element: <SellerStorePage /> },
-                    { path: "profile", element: <SellerStorePage /> },
+                    {
+                        path: "analytics",
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerAnalyticsPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "store",
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerStorePage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "profile",
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerStorePage />
+                            </RouteSuspense>
+                        ),
+                    },
                     {
                         path: "subscription",
-                        element: <SellerSubscriptionPage />,
+                        element: (
+                            <RouteSuspense>
+                                <pages.SellerSubscriptionPage />
+                            </RouteSuspense>
+                        ),
                     },
                 ],
             },
@@ -139,19 +249,86 @@ export const router = createBrowserRouter([
                         index: true,
                         element: <Navigate to="/admin/dashboard" replace />,
                     },
-                    { path: "dashboard", element: <AdminDashboardPage /> },
-                    { path: "sellers", element: <AdminSellersPage /> },
-                    { path: "sellers/:id", element: <AdminSellerDetailPage /> },
-                    { path: "products", element: <AdminProductsPage /> },
+                    {
+                        path: "dashboard",
+                        element: (
+                            <RouteSuspense>
+                                <pages.AdminDashboardPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "sellers",
+                        element: (
+                            <RouteSuspense>
+                                <pages.AdminSellersPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "sellers/:id",
+                        element: (
+                            <RouteSuspense>
+                                <pages.AdminSellerDetailPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "products",
+                        element: (
+                            <RouteSuspense>
+                                <pages.AdminProductsPage />
+                            </RouteSuspense>
+                        ),
+                    },
                     {
                         path: "products/:id",
-                        element: <AdminProductDetailPage />,
+                        element: (
+                            <RouteSuspense>
+                                <pages.AdminProductDetailPage />
+                            </RouteSuspense>
+                        ),
                     },
-                    { path: "categories", element: <AdminCategoriesPage /> },
-                    { path: "orders", element: <AdminOrdersPage /> },
-                    { path: "users", element: <AdminUsersPage /> },
-                    { path: "analytics", element: <AdminAnalyticsPage /> },
-                    { path: "settings", element: <AdminSettingsPage /> },
+                    {
+                        path: "categories",
+                        element: (
+                            <RouteSuspense>
+                                <pages.AdminCategoriesPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "orders",
+                        element: (
+                            <RouteSuspense>
+                                <pages.AdminOrdersPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "users",
+                        element: (
+                            <RouteSuspense>
+                                <pages.AdminUsersPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "analytics",
+                        element: (
+                            <RouteSuspense>
+                                <pages.AdminAnalyticsPage />
+                            </RouteSuspense>
+                        ),
+                    },
+                    {
+                        path: "settings",
+                        element: (
+                            <RouteSuspense>
+                                <pages.AdminSettingsPage />
+                            </RouteSuspense>
+                        ),
+                    },
                 ],
             },
         ],

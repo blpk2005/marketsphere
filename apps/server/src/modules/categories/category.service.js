@@ -10,7 +10,11 @@ const makeSlug = (value) =>
 
 export const listCategories = async ({ includeInactive = false } = {}) => {
     const filter = includeInactive ? {} : { isActive: true };
-    return Category.find(filter).sort({ name: 1 }).lean();
+    const query = Category.find(filter).sort({ name: 1 });
+    if (includeInactive) {
+        query.populate("requestedBy", "storeName slug");
+    }
+    return query.lean();
 };
 
 export const createCategory = async (data) => {
@@ -80,5 +84,25 @@ export const updateCategory = async (categoryId, data) => {
     Object.assign(category, data);
     await category.save();
 
+    return category;
+};
+
+export const reviewCategory = async (categoryId, action) => {
+    assertValidObjectId(categoryId, "category ID");
+
+    const category = await Category.findById(categoryId);
+    if (!category) {
+        throw createError("Category not found", 404);
+    }
+
+    if (action === "approve") {
+        category.approvalStatus = "approved";
+        category.isActive = true;
+    } else {
+        category.approvalStatus = "rejected";
+        category.isActive = false;
+    }
+
+    await category.save();
     return category;
 };
