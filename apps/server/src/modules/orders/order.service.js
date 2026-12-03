@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
 
@@ -9,22 +8,20 @@ import {
     Order,
     InventoryHistory,
 } from "../index.js";
-
-const createError = (message, status = 400) => {
-    const error = new Error(message);
-    error.status = status;
-    return error;
-};
+import { assertValidObjectId, createError } from "../../utils/appError.js";
 
 export const checkout = async (userId, shippingAddress, idempotencyKey) => {
-    if (!idempotencyKey || idempotencyKey.length > 100) {
+    const normalizedKey =
+        typeof idempotencyKey === "string" ? idempotencyKey.trim() : "";
+
+    if (!normalizedKey || normalizedKey.length > 100) {
         throw createError("A valid idempotency key is required");
     }
 
     // Return the existing order if this checkout was already completed.
     const existingOrder = await Order.findOne({
         buyer: userId,
-        idempotencyKey,
+        idempotencyKey: normalizedKey,
     });
 
     if (existingOrder) {
@@ -40,7 +37,7 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
             // Check again inside the transaction to handle concurrent retries.
             const duplicate = await Order.findOne({
                 buyer: userId,
-                idempotencyKey,
+                idempotencyKey: normalizedKey,
             }).session(session);
 
             if (duplicate) {
@@ -54,7 +51,9 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
                 throw createError("Your cart is empty");
             }
 
+            const orderId = new mongoose.Types.ObjectId();
             const orderItems = [];
+            const historyEntries = [];
             let subtotal = 0;
 
             for (const cartItem of cart.items) {
@@ -64,7 +63,10 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
                 }).session(session);
 
                 if (!product) {
-                    throw createError("A product in your cart is unavailable", 409);
+                    throw createError(
+                        "A product in your cart is unavailable",
+                        409
+                    );
                 }
 
                 const seller = await Seller.findOne({
@@ -73,13 +75,19 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
                 }).session(session);
 
                 if (!seller) {
-                    throw createError("A seller in your cart is unavailable", 409);
+                    throw createError(
+                        "A seller in your cart is unavailable",
+                        409
+                    );
                 }
 
                 const variant = product.variants.id(cartItem.variantId);
 
                 if (!variant || !variant.isActive) {
-                    throw createError("A selected product variant is unavailable", 409);
+                    throw createError(
+                        "A selected product variant is unavailable",
+                        409
+                    );
                 }
 
                 const quantity = cartItem.quantity;
@@ -129,40 +137,42 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
                     lineTotal,
                 });
 
-                await InventoryHistory.create(
-                    [{
-                        product: product._id,
-                        variantId: variant._id,
-                        seller: seller._id,
-                        changeType: "sale",
-                        previousStock: variant.stock,
-                        changedQuantity: -quantity,
-                        newStock: variant.stock - quantity,
-                        reference: null,
-                        note: "Stock deducted during checkout",
-                        performedBy: userId,
-                    }],
-                    { session }
-                );
+                historyEntries.push({
+                    product: product._id,
+                    variantId: variant._id,
+                    seller: seller._id,
+                    changeType: "sale",
+                    previousStock: variant.stock,
+                    changedQuantity: -quantity,
+                    newStock: variant.stock - quantity,
+                    reference: orderId,
+                    note: "Stock deducted during checkout",
+                    performedBy: userId,
+                });
             }
 
             const [order] = await Order.create(
-                [{
-                    orderNumber: `MS-${randomUUID().slice(0, 8).toUpperCase()}`,
-                    buyer: userId,
-                    items: orderItems,
-                    shippingAddress,
-                    subtotal,
-                    shippingFee: 0,
-                    discount: 0,
-                    totalAmount: subtotal,
-                    paymentMethod: "simulated",
-                    paymentStatus: "paid",
-                    orderStatus: "confirmed",
-                    idempotencyKey,
-                }],
+                [
+                    {
+                        _id: orderId,
+                        orderNumber: `MS-${randomUUID().slice(0, 8).toUpperCase()}`,
+                        buyer: userId,
+                        items: orderItems,
+                        shippingAddress,
+                        subtotal,
+                        shippingFee: 0,
+                        discount: 0,
+                        totalAmount: subtotal,
+                        paymentMethod: "simulated",
+                        paymentStatus: "paid",
+                        orderStatus: "confirmed",
+                        idempotencyKey: normalizedKey,
+                    },
+                ],
                 { session }
             );
+
+            await InventoryHistory.insertMany(historyEntries, { session });
 
             await Cart.updateOne(
                 { user: userId },
@@ -179,7 +189,7 @@ export const checkout = async (userId, shippingAddress, idempotencyKey) => {
         if (error.code === 11000) {
             const duplicate = await Order.findOne({
                 buyer: userId,
-                idempotencyKey,
+                idempotencyKey: normalizedKey,
             });
 
             if (duplicate) return duplicate;
@@ -198,9 +208,7 @@ export const getMyOrders = async (userId) => {
 };
 
 export const getOrderById = async (userId, orderId) => {
-    if (!mongoose.isValidObjectId(orderId)) {
-        throw createError("Invalid order ID");
-    }
+    assertValidObjectId(orderId, "order ID");
 
     const order = await Order.findOne({
         _id: orderId,

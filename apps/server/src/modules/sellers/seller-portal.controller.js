@@ -1,16 +1,9 @@
-
-import {
-    getSellerDashboard,
-} from "./seller-portal.service.js";
-
+import { getSellerDashboard } from "./seller-portal.service.js";
 import {
     getSellerOrders,
     updateSellerOrderItemStatus,
 } from "./seller-order.service.js";
-
-import {
-    adjustSellerInventory,
-} from "./seller-inventory.service.js";
+import { adjustSellerInventory } from "./seller-inventory.service.js";
 
 export const dashboard = async (req, res, next) => {
     try {
@@ -28,10 +21,7 @@ export const dashboard = async (req, res, next) => {
 export const listOrders = async (req, res, next) => {
     try {
         const page = Math.max(1, Number(req.query.page) || 1);
-        const limit = Math.min(
-            50,
-            Math.max(1, Number(req.query.limit) || 10)
-        );
+        const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
 
         const data = await getSellerOrders(req.seller._id, {
             page,
@@ -68,6 +58,7 @@ export const updateOrderItem = async (req, res, next) => {
 
         const data = await updateSellerOrderItemStatus({
             sellerId: req.seller._id,
+            userId: req.user._id,
             orderId: req.params.orderId,
             itemId: req.params.itemId,
             status,

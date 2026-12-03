@@ -1,5 +1,5 @@
-
 import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
 
 import {
     Product,
@@ -7,18 +7,45 @@ import {
     Category,
     Subscription,
 } from "../index.js";
+import { assertValidObjectId, createError } from "../../utils/appError.js";
 
-const makeSlug = (value) =>
+export const makeSlug = (value) =>
     value
         .toLowerCase()
         .trim()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/(^-|-$)/g, "");
 
-const createError = (message, status = 400) => {
-    const error = new Error(message);
-    error.status = status;
-    return error;
+/**
+ * Preserves existing variant subdocument _ids across product updates when
+ * matched by _id or sku, avoiding orphaned Cart/InventoryHistory references.
+ */
+export const mergeVariantsPreservingIds = (
+    existingVariants = [],
+    incomingVariants = []
+) => {
+    const byId = new Map(
+        existingVariants.map((variant) => [String(variant._id), variant])
+    );
+    const bySku = new Map(
+        existingVariants.map((variant) => [variant.sku, variant])
+    );
+
+    return incomingVariants.map((incoming) => {
+        const match =
+            (incoming._id && byId.get(String(incoming._id))) ||
+            bySku.get(incoming.sku);
+
+        if (match) {
+            return {
+                ...incoming,
+                _id: match._id,
+            };
+        }
+
+        const { _id, ...rest } = incoming;
+        return rest;
+    });
 };
 
 const getApprovedSeller = async (userId) => {
@@ -35,9 +62,9 @@ const getApprovedSeller = async (userId) => {
     return seller;
 };
 
-const validateSubscriptionLimit = async (seller, imageCount) => {
+const getActiveSubscriptionPlan = async (sellerId) => {
     const subscription = await Subscription.findOne({
-        seller: seller._id,
+        seller: sellerId,
         status: "active",
     }).populate("plan");
 
@@ -45,12 +72,21 @@ const validateSubscriptionLimit = async (seller, imageCount) => {
         throw createError("No active seller subscription found", 403);
     }
 
-    const plan = subscription.plan;
+    return subscription.plan;
+};
 
-    const productCount = await Product.countDocuments({
+const validateProductCountLimit = async (seller, excludeProductId = null) => {
+    const plan = await getActiveSubscriptionPlan(seller._id);
+
+    const filter = {
         seller: seller._id,
         status: { $ne: "archived" },
-    });
+    };
+    if (excludeProductId) {
+        filter._id = { $ne: excludeProductId };
+    }
+
+    const productCount = await Product.countDocuments(filter);
 
     if (productCount >= plan.limits.maxProducts) {
         throw createError(
@@ -58,6 +94,12 @@ const validateSubscriptionLimit = async (seller, imageCount) => {
             403
         );
     }
+
+    return plan;
+};
+
+const validateSubscriptionLimit = async (seller, imageCount) => {
+    const plan = await validateProductCountLimit(seller);
 
     if (imageCount > plan.limits.maxImagesPerProduct) {
         throw createError(
@@ -68,9 +110,7 @@ const validateSubscriptionLimit = async (seller, imageCount) => {
 };
 
 const validateCategory = async (categoryId) => {
-    if (!mongoose.isValidObjectId(categoryId)) {
-        throw createError("Invalid category ID");
-    }
+    assertValidObjectId(categoryId, "category ID");
 
     const category = await Category.findOne({
         _id: categoryId,
@@ -84,25 +124,54 @@ const validateCategory = async (categoryId) => {
     return category;
 };
 
+const resolveUniqueProductSlug = async (
+    sellerId,
+    name,
+    excludeProductId = null
+) => {
+    const baseSlug = makeSlug(name);
+
+    if (!baseSlug) {
+        throw createError(
+            "Product name must contain alphanumeric characters",
+            400
+        );
+    }
+
+    const sellerDuplicate = await Product.findOne({
+        seller: sellerId,
+        slug: baseSlug,
+        ...(excludeProductId ? { _id: { $ne: excludeProductId } } : {}),
+    });
+
+    if (sellerDuplicate) {
+        throw createError(
+            excludeProductId
+                ? "Another product already uses this name"
+                : "You already have a product with a similar name",
+            409
+        );
+    }
+
+    const globalDuplicate = await Product.exists({
+        slug: baseSlug,
+        ...(excludeProductId ? { _id: { $ne: excludeProductId } } : {}),
+    });
+
+    if (!globalDuplicate) {
+        return baseSlug;
+    }
+
+    return `${baseSlug}-${randomUUID().slice(0, 6)}`;
+};
+
 export const createProduct = async (userId, data) => {
     const seller = await getApprovedSeller(userId);
 
     await validateCategory(data.category);
     await validateSubscriptionLimit(seller, data.images.length);
 
-    const slug = makeSlug(data.name);
-
-    const duplicate = await Product.findOne({
-        seller: seller._id,
-        slug,
-    });
-
-    if (duplicate) {
-        throw createError(
-            "You already have a product with a similar name",
-            409
-        );
-    }
+    const slug = await resolveUniqueProductSlug(seller._id, data.name);
 
     const product = await Product.create({
         ...data,
@@ -125,26 +194,66 @@ export const getProducts = async (query) => {
         limit = 12,
     } = query;
 
-    const filter = { status: "active" };
+    const [approvedSellerIds, activeCategoryIds] = await Promise.all([
+        Seller.find({ status: "approved" }).distinct("_id"),
+        Category.find({ isActive: true }).distinct("_id"),
+    ]);
+
+    const filter = {
+        status: "active",
+        seller: { $in: approvedSellerIds },
+    };
 
     if (search) {
-        filter.$text = { $search: search };
+        filter.$text = { $search: String(search).trim() };
     }
 
-    if (category && mongoose.isValidObjectId(category)) {
-        filter.category = category;
+    if (category !== undefined && category !== "") {
+        assertValidObjectId(category, "category ID");
+        const isActiveCategory = activeCategoryIds.some(
+            (id) => String(id) === String(category)
+        );
+        filter.category = isActiveCategory ? category : null;
+    } else {
+        filter.category = { $in: activeCategoryIds };
     }
 
-    if (minPrice !== undefined || maxPrice !== undefined) {
-        filter["variants.price"] = {};
+    const hasMinPrice = minPrice !== undefined && minPrice !== "";
+    const hasMaxPrice = maxPrice !== undefined && maxPrice !== "";
 
-        if (minPrice !== undefined) {
-            filter["variants.price"].$gte = Number(minPrice);
+    if (hasMinPrice || hasMaxPrice) {
+        const priceFilter = {};
+
+        if (hasMinPrice) {
+            const parsedMin = Number(minPrice);
+            if (!Number.isFinite(parsedMin) || parsedMin < 0) {
+                throw createError("Invalid minPrice filter", 400);
+            }
+            priceFilter.$gte = parsedMin;
         }
 
-        if (maxPrice !== undefined) {
-            filter["variants.price"].$lte = Number(maxPrice);
+        if (hasMaxPrice) {
+            const parsedMax = Number(maxPrice);
+            if (!Number.isFinite(parsedMax) || parsedMax < 0) {
+                throw createError("Invalid maxPrice filter", 400);
+            }
+            priceFilter.$lte = parsedMax;
         }
+
+        if (
+            priceFilter.$gte !== undefined &&
+            priceFilter.$lte !== undefined &&
+            priceFilter.$gte > priceFilter.$lte
+        ) {
+            throw createError("minPrice cannot be greater than maxPrice", 400);
+        }
+
+        filter.variants = {
+            $elemMatch: {
+                isActive: true,
+                price: priceFilter,
+            },
+        };
     }
 
     const sortOptions = {
@@ -186,18 +295,20 @@ export const getProducts = async (query) => {
 };
 
 export const getProductById = async (productId) => {
-    if (!mongoose.isValidObjectId(productId)) {
-        throw createError("Invalid product ID");
-    }
+    assertValidObjectId(productId, "product ID");
 
     const product = await Product.findOne({
         _id: productId,
         status: "active",
     })
-        .populate("category", "name slug")
-        .populate("seller", "storeName slug logo description");
+        .populate("category", "name slug isActive")
+        .populate("seller", "storeName slug logo description status");
 
-    if (!product) {
+    if (
+        !product ||
+        product.seller?.status !== "approved" ||
+        product.category?.isActive === false
+    ) {
         throw createError("Product not found", 404);
     }
 
@@ -209,10 +320,14 @@ export const getProductBySlug = async (slug) => {
         slug,
         status: "active",
     })
-        .populate("category", "name slug")
-        .populate("seller", "storeName slug logo description");
+        .populate("category", "name slug isActive")
+        .populate("seller", "storeName slug logo description status");
 
-    if (!product) {
+    if (
+        !product ||
+        product.seller?.status !== "approved" ||
+        product.category?.isActive === false
+    ) {
         throw createError("Product not found", 404);
     }
 
@@ -253,6 +368,8 @@ export const getSellerProducts = async (userId, query) => {
 };
 
 export const updateProduct = async (userId, productId, data) => {
+    assertValidObjectId(productId, "product ID");
+
     const seller = await getApprovedSeller(userId);
 
     const product = await Product.findOne({
@@ -268,40 +385,31 @@ export const updateProduct = async (userId, productId, data) => {
         await validateCategory(data.category);
     }
 
-    if (
-        data.images &&
-        data.images.length > 0
-    ) {
-        const subscription = await Subscription.findOne({
-            seller: seller._id,
-            status: "active",
-        }).populate("plan");
+    if (data.images && data.images.length > 0) {
+        const plan = await getActiveSubscriptionPlan(seller._id);
 
-        if (
-            !subscription?.plan ||
-            data.images.length > subscription.plan.limits.maxImagesPerProduct
-        ) {
+        if (data.images.length > plan.limits.maxImagesPerProduct) {
             throw createError("Your plan's image limit has been exceeded", 400);
         }
     }
 
-    if (data.name) {
-        const newSlug = makeSlug(data.name);
-
-        const duplicate = await Product.findOne({
-            seller: seller._id,
-            slug: newSlug,
-            _id: { $ne: product._id },
-        });
-
-        if (duplicate) {
-            throw createError("Another product already uses this name", 409);
-        }
-
-        product.slug = newSlug;
+    if (data.name && data.name !== product.name) {
+        product.slug = await resolveUniqueProductSlug(
+            seller._id,
+            data.name,
+            product._id
+        );
     }
 
-    Object.assign(product, data);
+    const { variants, ...restData } = data;
+    Object.assign(product, restData);
+
+    if (variants) {
+        product.variants = mergeVariantsPreservingIds(
+            product.variants,
+            variants
+        );
+    }
 
     // A seller cannot approve their own listing.
     if (product.status === "active") {
@@ -313,25 +421,27 @@ export const updateProduct = async (userId, productId, data) => {
     return product;
 };
 
-export const updateProductStatus = async (
-    userId,
-    productId,
-    status
-) => {
+export const updateProductStatus = async (userId, productId, status) => {
+    assertValidObjectId(productId, "product ID");
+
     const seller = await getApprovedSeller(userId);
 
-    const product = await Product.findOneAndUpdate(
-        {
-            _id: productId,
-            seller: seller._id,
-        },
-        { $set: { status } },
-        { new: true, runValidators: true }
-    );
+    const product = await Product.findOne({
+        _id: productId,
+        seller: seller._id,
+    });
 
     if (!product) {
         throw createError("Product not found or access denied", 404);
     }
+
+    // Prevent bypassing maxProducts by archiving and un-archiving listings.
+    if (product.status === "archived" && status !== "archived") {
+        await validateProductCountLimit(seller, product._id);
+    }
+
+    product.status = status;
+    await product.save();
 
     return product;
 };

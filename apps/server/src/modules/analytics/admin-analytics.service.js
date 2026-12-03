@@ -1,4 +1,3 @@
-
 import AnalyticsEvent from "./analytics-event.model.js";
 import Order from "../orders/order.model.js";
 import Product from "../products/product.model.js";
@@ -29,11 +28,22 @@ export const getMarketplaceAnalytics = async () => {
         ]),
 
         Order.aggregate([
-            { $match: { paymentStatus: "paid" } },
+            {
+                $match: {
+                    paymentStatus: "paid",
+                    orderStatus: { $ne: "cancelled" },
+                },
+            },
+            { $unwind: "$items" },
+            {
+                $match: {
+                    "items.fulfillmentStatus": { $nin: ["cancelled", "returned"] },
+                },
+            },
             {
                 $group: {
                     _id: null,
-                    totalRevenue: { $sum: "$totalAmount" },
+                    totalRevenue: { $sum: "$items.lineTotal" },
                 },
             },
         ]),
@@ -53,10 +63,11 @@ export const getMarketplaceAnalytics = async () => {
             productViews: events.product_view || 0,
             productClicks: events.product_click || 0,
             searches: events.search || 0,
-            filters: events.filter || 0,
+            filters: (events.filter || 0) + (events.filter_applied || 0),
             wishlistAdds: events.wishlist_add || 0,
             cartAdds: events.cart_add || 0,
-            checkouts: events.checkout || 0,
+            checkouts:
+                (events.checkout || 0) + (events.checkout_started || 0),
         },
     };
 };

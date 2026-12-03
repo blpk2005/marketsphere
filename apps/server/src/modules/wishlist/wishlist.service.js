@@ -1,35 +1,30 @@
-
-import mongoose from "mongoose";
-import { Wishlist, Product } from "../index.js";
-
-const createError = (message, status = 400) => {
-    const error = new Error(message);
-    error.status = status;
-    return error;
-};
+import { Wishlist, Product, Seller } from "../index.js";
+import { assertValidObjectId, createError } from "../../utils/appError.js";
 
 export const getWishlist = async (userId) => {
-    let wishlist = await Wishlist.findOne({ user: userId })
-        .populate({
-            path: "products",
-            match: { status: "active" },
-            populate: {
-                path: "seller",
-                select: "storeName slug",
-            },
-        });
+    const wishlist = await Wishlist.findOne({ user: userId }).populate({
+        path: "products",
+        match: { status: "active" },
+        populate: {
+            path: "seller",
+            select: "storeName slug status",
+        },
+    });
 
     if (!wishlist) {
-        wishlist = { user: userId, products: [] };
+        return { user: userId, products: [] };
     }
 
-    return wishlist;
+    const wishlistObj = wishlist.toObject();
+    wishlistObj.products = wishlistObj.products.filter(
+        (product) => product && product.seller?.status === "approved"
+    );
+
+    return wishlistObj;
 };
 
 export const addToWishlist = async (userId, productId) => {
-    if (!mongoose.isValidObjectId(productId)) {
-        throw createError("Invalid product ID");
-    }
+    assertValidObjectId(productId, "product ID");
 
     const product = await Product.findOne({
         _id: productId,
@@ -37,6 +32,15 @@ export const addToWishlist = async (userId, productId) => {
     });
 
     if (!product) {
+        throw createError("Product not found", 404);
+    }
+
+    const approvedSeller = await Seller.exists({
+        _id: product.seller,
+        status: "approved",
+    });
+
+    if (!approvedSeller) {
         throw createError("Product not found", 404);
     }
 
@@ -54,9 +58,7 @@ export const addToWishlist = async (userId, productId) => {
 };
 
 export const removeFromWishlist = async (userId, productId) => {
-    if (!mongoose.isValidObjectId(productId)) {
-        throw createError("Invalid product ID");
-    }
+    assertValidObjectId(productId, "product ID");
 
     const wishlist = await Wishlist.findOneAndUpdate(
         { user: userId },

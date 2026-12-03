@@ -1,7 +1,7 @@
-
 import mongoose from "mongoose";
 import Product from "../products/product.model.js";
 import InventoryHistory from "../inventory/inventory-history.model.js";
+import { assertValidObjectId, createError } from "../../utils/appError.js";
 
 export const adjustSellerInventory = async ({
     sellerId,
@@ -11,10 +11,11 @@ export const adjustSellerInventory = async ({
     change,
     note = "",
 }) => {
+    assertValidObjectId(productId, "product ID");
+    assertValidObjectId(variantId, "variant ID");
+
     if (!Number.isInteger(change) || change === 0) {
-        const error = new Error("Stock change must be a non-zero integer.");
-        error.status = 400;
-        throw error;
+        throw createError("Stock change must be a non-zero integer.", 400);
     }
 
     const session = await mongoose.startSession();
@@ -29,26 +30,20 @@ export const adjustSellerInventory = async ({
             }).session(session);
 
             if (!product) {
-                const error = new Error("Product not found for this seller.");
-                error.statusCode = 404;
-                throw error;
+                throw createError("Product not found for this seller.", 404);
             }
 
             const variant = product.variants.id(variantId);
 
             if (!variant) {
-                const error = new Error("Product variant not found.");
-                error.statusCode = 404;
-                throw error;
+                throw createError("Product variant not found.", 404);
             }
 
             const previousStock = variant.stock;
             const newStock = previousStock + change;
 
             if (newStock < 0) {
-                const error = new Error("Stock cannot be negative.");
-                error.statusCode = 400;
-                throw error;
+                throw createError("Stock cannot be negative.", 400);
             }
 
             // Compare the previous stock in the query to prevent
@@ -73,11 +68,10 @@ export const adjustSellerInventory = async ({
             );
 
             if (updateResult.modifiedCount !== 1) {
-                const error = new Error(
-                    "Stock changed concurrently. Please retry."
+                throw createError(
+                    "Stock changed concurrently. Please retry.",
+                    409
                 );
-                error.statusCode = 409;
-                throw error;
             }
 
             await InventoryHistory.create(
@@ -86,7 +80,8 @@ export const adjustSellerInventory = async ({
                         product: productId,
                         variantId,
                         seller: sellerId,
-                        changeType: change > 0 ? "restock" : "manual_adjustment",
+                        changeType:
+                            change > 0 ? "restock" : "manual_adjustment",
                         previousStock,
                         changedQuantity: change,
                         newStock,

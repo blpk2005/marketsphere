@@ -1,6 +1,6 @@
-
 import Product from "../products/product.model.js";
 import Order from "../orders/order.model.js";
+import { sanitizeOrderForSeller } from "./seller-order.service.js";
 
 export const getSellerDashboard = async (sellerId) => {
     const [
@@ -30,7 +30,12 @@ export const getSellerDashboard = async (sellerId) => {
         Order.aggregate([
             { $match: { paymentStatus: "paid", "items.seller": sellerId } },
             { $unwind: "$items" },
-            { $match: { "items.seller": sellerId } },
+            {
+                $match: {
+                    "items.seller": sellerId,
+                    "items.fulfillmentStatus": { $nin: ["cancelled", "returned"] },
+                },
+            },
             {
                 $group: {
                     _id: null,
@@ -52,13 +57,9 @@ export const getSellerDashboard = async (sellerId) => {
         unitsSold: 0,
     };
 
-    // Only show this seller's items in each order.
-    const sellerRecentOrders = recentOrders.map((order) => ({
-        ...order,
-        items: order.items.filter(
-            (item) => String(item.seller) === String(sellerId)
-        ),
-    }));
+    const sellerRecentOrders = recentOrders.map((order) =>
+        sanitizeOrderForSeller(order, sellerId)
+    );
 
     return {
         summary: {

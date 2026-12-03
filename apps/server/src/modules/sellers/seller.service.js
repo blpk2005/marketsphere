@@ -1,17 +1,13 @@
-
 import mongoose from "mongoose";
 import { User, Seller, SellerPlan, Subscription } from "../index.js";
+import { createError } from "../../utils/appError.js";
 
 const makeSlug = (value) =>
-    value.toLowerCase().trim()
+    value
+        .toLowerCase()
+        .trim()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/(^-|-$)/g, "");
-
-const createError = (message, status = 400) => {
-    const error = new Error(message);
-    error.status = status;
-    return error;
-};
 
 export const applyAsSeller = async (userId, data) => {
     const user = await User.findById(userId);
@@ -26,7 +22,7 @@ export const applyAsSeller = async (userId, data) => {
 
     const existing = await Seller.findOne({ user: userId });
 
-    if (existing) {
+    if (existing && existing.status !== "rejected") {
         throw createError("A seller application already exists", 409);
     }
 
@@ -41,7 +37,14 @@ export const applyAsSeller = async (userId, data) => {
 
     const slug = makeSlug(data.storeName);
 
-    const duplicateSlug = await Seller.findOne({ slug });
+    if (!slug) {
+        throw createError("Store name must contain alphanumeric characters", 400);
+    }
+
+    const duplicateSlug = await Seller.findOne({
+        slug,
+        ...(existing ? { _id: { $ne: existing._id } } : {}),
+    });
 
     if (duplicateSlug) {
         throw createError("This store name is already taken", 409);
@@ -53,29 +56,64 @@ export const applyAsSeller = async (userId, data) => {
         let seller;
 
         await session.withTransaction(async () => {
-            [seller] = await Seller.create(
-                [{
-                    user: user._id,
-                    storeName: data.storeName,
-                    slug,
-                    description: data.description || "",
-                    contactEmail: data.contactEmail || user.email,
-                    phone: data.phone || user.phone || "",
-                    status: "pending",
-                    plan: freePlan._id,
-                }],
-                { session }
-            );
+            if (existing) {
+                existing.storeName = data.storeName;
+                existing.slug = slug;
+                existing.description = data.description || "";
+                existing.contactEmail = data.contactEmail || user.email;
+                existing.phone = data.phone || user.phone || "";
+                existing.status = "pending";
+                existing.plan = freePlan._id;
+                await existing.save({ session });
+                seller = existing;
 
-            await Subscription.create(
-                [{
+                const activeSub = await Subscription.findOne({
                     seller: seller._id,
-                    plan: freePlan._id,
                     status: "active",
-                    startDate: new Date(),
-                }],
-                { session }
-            );
+                }).session(session);
+
+                if (!activeSub) {
+                    await Subscription.create(
+                        [
+                            {
+                                seller: seller._id,
+                                plan: freePlan._id,
+                                status: "active",
+                                startDate: new Date(),
+                            },
+                        ],
+                        { session }
+                    );
+                }
+            } else {
+                [seller] = await Seller.create(
+                    [
+                        {
+                            user: user._id,
+                            storeName: data.storeName,
+                            slug,
+                            description: data.description || "",
+                            contactEmail: data.contactEmail || user.email,
+                            phone: data.phone || user.phone || "",
+                            status: "pending",
+                            plan: freePlan._id,
+                        },
+                    ],
+                    { session }
+                );
+
+                await Subscription.create(
+                    [
+                        {
+                            seller: seller._id,
+                            plan: freePlan._id,
+                            status: "active",
+                            startDate: new Date(),
+                        },
+                    ],
+                    { session }
+                );
+            }
         });
 
         return seller;

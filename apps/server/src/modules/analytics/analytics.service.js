@@ -1,7 +1,16 @@
-
 import AnalyticsEvent from "./analytics-event.model.js";
 import Product from "../products/product.model.js";
 import Category from "../categories/category.model.js";
+import Seller from "../sellers/seller.model.js";
+import { assertValidObjectId, createError } from "../../utils/appError.js";
+
+const EVENT_TYPE_ALIASES = {
+    filter: "filter_applied",
+    checkout: "checkout_started",
+};
+
+export const normalizeEventType = (eventType) =>
+    EVENT_TYPE_ALIASES[eventType] || eventType;
 
 export const trackEvent = async ({
     eventType,
@@ -17,35 +26,45 @@ export const trackEvent = async ({
     let category = null;
 
     if (productId) {
+        assertValidObjectId(productId, "product ID");
+
         product = await Product.findOne({
             _id: productId,
             status: "active",
-            isActive: true,
         }).select("_id seller category");
 
         if (!product) {
-            const error = new Error("Product not found.");
-            error.status = 404;
-            throw error;
+            throw createError("Product not found.", 404);
+        }
+
+        const approvedSeller = await Seller.exists({
+            _id: product.seller,
+            status: "approved",
+        });
+
+        if (!approvedSeller) {
+            throw createError("Product not found.", 404);
         }
     }
 
     if (categoryId) {
+        assertValidObjectId(categoryId, "category ID");
+
         category = await Category.findOne({
             _id: categoryId,
             isActive: true,
         }).select("_id");
 
         if (!category) {
-            const error = new Error("Category not found.");
-            error.statusCode = 404;
-            throw error;
+            throw createError("Category not found.", 404);
         }
     }
 
+    const canonicalEventType = normalizeEventType(eventType);
+
     try {
         const event = await AnalyticsEvent.create({
-            eventType,
+            eventType: canonicalEventType,
             product: product?._id,
             seller: product?.seller,
             category: category?._id,
@@ -57,7 +76,7 @@ export const trackEvent = async ({
             occurredAt: new Date(),
         });
 
-        if (eventType === "product_view" && product) {
+        if (canonicalEventType === "product_view" && product) {
             await Product.updateOne(
                 { _id: product._id },
                 { $inc: { totalViews: 1 } }

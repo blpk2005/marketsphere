@@ -1,11 +1,17 @@
+import { Cart, Product, Seller } from "../index.js";
+import { assertValidObjectId, createError } from "../../utils/appError.js";
 
-import mongoose from "mongoose";
-import { Cart, Product } from "../index.js";
+const isProductPurchasable = async (product) => {
+    if (!product || product.status !== "active") {
+        return false;
+    }
 
-const createError = (message, status = 400) => {
-    const error = new Error(message);
-    error.status = status;
-    return error;
+    const approvedSeller = await Seller.exists({
+        _id: product.seller,
+        status: "approved",
+    });
+
+    return Boolean(approvedSeller);
 };
 
 export const getCart = async (userId) => {
@@ -22,23 +28,29 @@ export const getCart = async (userId) => {
         return { user: userId, items: [] };
     }
 
-    return cart;
+    const cartObj = cart.toObject();
+    cartObj.items = cartObj.items.filter(
+        (item) =>
+            item.product &&
+            item.product.status === "active" &&
+            item.product.seller?.status === "approved"
+    );
+
+    return cartObj;
 };
 
 export const addToCart = async (userId, data) => {
     const { productId, variantId, quantity } = data;
 
-    if (!mongoose.isValidObjectId(productId) ||
-        !mongoose.isValidObjectId(variantId)) {
-        throw createError("Invalid product or variant ID");
-    }
+    assertValidObjectId(productId, "product ID");
+    assertValidObjectId(variantId, "variant ID");
 
     const product = await Product.findOne({
         _id: productId,
         status: "active",
     });
 
-    if (!product) {
+    if (!(await isProductPurchasable(product))) {
         throw createError("Product is unavailable", 404);
     }
 
@@ -88,11 +100,9 @@ export const addToCart = async (userId, data) => {
     return getCart(userId);
 };
 
-export const updateCartItem = async (
-    userId,
-    itemId,
-    quantity
-) => {
+export const updateCartItem = async (userId, itemId, quantity) => {
+    assertValidObjectId(itemId, "cart item ID");
+
     const cart = await Cart.findOne({ user: userId });
 
     if (!cart) {
@@ -110,7 +120,7 @@ export const updateCartItem = async (
         status: "active",
     });
 
-    if (!product) {
+    if (!(await isProductPurchasable(product))) {
         throw createError("Product is unavailable", 404);
     }
 
@@ -128,6 +138,8 @@ export const updateCartItem = async (
 };
 
 export const removeCartItem = async (userId, itemId) => {
+    assertValidObjectId(itemId, "cart item ID");
+
     const cart = await Cart.findOne({ user: userId });
 
     if (!cart) {

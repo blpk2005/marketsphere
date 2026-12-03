@@ -1,10 +1,12 @@
-
 import { Router } from "express";
 import { protect, authorize } from "../auth/auth.middleware.js";
 
 import {
     listSellerApplications,
+    listSellers,
     reviewSellerApplication,
+    updateSellerStatus,
+    updateUserStatus,
     listPendingProducts,
     reviewProduct,
 } from "./admin.controller.js";
@@ -16,9 +18,14 @@ const router = Router();
 // Protect all admin routes
 router.use(protect, authorize("admin"));
 
-// Seller applications
+// Seller applications & moderation
 router.get("/seller-applications", listSellerApplications);
 router.patch("/seller-applications/:id", reviewSellerApplication);
+router.get("/sellers", listSellers);
+router.patch("/sellers/:id/status", updateSellerStatus);
+
+// User moderation
+router.patch("/users/:id/status", updateUserStatus);
 
 // Product moderation
 router.get("/pending-products", listPendingProducts);

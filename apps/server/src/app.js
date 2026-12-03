@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -12,10 +11,16 @@ import wishlistRoutes from "./modules/wishlist/wishlist.routes.js";
 import orderRoutes from "./modules/orders/order.routes.js";
 import sellerPortalRoutes from "./modules/sellers/seller-portal.routes.js";
 import analyticsRoutes from "./modules/analytics/analytics.routes.js";
+import categoryRoutes from "./modules/categories/category.routes.js";
 import authRoutes from "./modules/auth/auth.routes.js";
-
+import {
+    notFoundMiddleware,
+    errorMiddleware,
+} from "./middleware/error.middleware.js";
 
 const app = express();
+
+app.set("trust proxy", 1);
 
 // Security
 app.use(helmet());
@@ -47,8 +52,9 @@ app.get("/api/health", (req, res) => {
     });
 });
 
-// Authentication routes
+// Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/categories", categoryRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/sellers", sellerRoutes);
 app.use("/api/admin", adminRoutes);
@@ -58,26 +64,10 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/seller", sellerPortalRoutes);
 app.use("/api/analytics", analyticsRoutes);
 
+// 404 handler (must come before global error handler)
+app.use(notFoundMiddleware);
 
 // Global error handler (keep last)
-app.use((err, req, res, next) => {
-    console.error(err);
-
-    res.status(err.status || 500).json({
-        success: false,
-        message:
-            process.env.NODE_ENV === "production"
-                ? "Internal server error"
-                : err.message,
-    });
-});
-
-// 404 handler
-app.use((req, res) => {
-    res.status(404).json({
-        success: false,
-        message: `Route not found: ${req.method} ${req.originalUrl}`,
-    });
-});
+app.use(errorMiddleware);
 
 export default app;

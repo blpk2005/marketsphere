@@ -1,4 +1,3 @@
-
 import { trackEventSchema } from "./analytics.validation.js";
 import { trackEvent } from "./analytics.service.js";
 
@@ -17,7 +16,10 @@ export const recordEvent = async (req, res, next) => {
         const result = await trackEvent({
             ...parsed.data,
             userId: req.user?._id,
-            sessionId: req.body.sessionId || req.get("x-session-id"),
+            sessionId:
+                parsed.data.sessionId ||
+                req.get("x-session-id")?.trim() ||
+                undefined,
         });
 
         res.status(202).json({

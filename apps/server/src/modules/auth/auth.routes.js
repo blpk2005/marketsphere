@@ -23,7 +23,18 @@ const loginLimiter = rateLimit({
     },
 });
 
-router.post("/register", register);
+const registerLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message: "Too many registration attempts. Please try again later.",
+    },
+});
+
+router.post("/register", registerLimiter, register);
 router.post("/login", loginLimiter, login);
 router.post("/logout", logout);
 router.get("/me", protect, getCurrentUser);

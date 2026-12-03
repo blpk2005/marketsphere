@@ -1,7 +1,5 @@
-
 import AnalyticsEvent from "./analytics-event.model.js";
 import Order from "../orders/order.model.js";
-import Product from "../products/product.model.js";
 
 export const getSellerAnalytics = async (sellerId) => {
     const [products, sales] = await Promise.all([
@@ -11,16 +9,24 @@ export const getSellerAnalytics = async (sellerId) => {
                 $group: {
                     _id: "$product",
                     views: {
-                        $sum: { $cond: [{ $eq: ["$eventType", "product_view"] }, 1, 0] },
+                        $sum: {
+                            $cond: [{ $eq: ["$eventType", "product_view"] }, 1, 0],
+                        },
                     },
                     clicks: {
-                        $sum: { $cond: [{ $eq: ["$eventType", "product_click"] }, 1, 0] },
+                        $sum: {
+                            $cond: [{ $eq: ["$eventType", "product_click"] }, 1, 0],
+                        },
                     },
                     wishlistAdds: {
-                        $sum: { $cond: [{ $eq: ["$eventType", "wishlist_add"] }, 1, 0] },
+                        $sum: {
+                            $cond: [{ $eq: ["$eventType", "wishlist_add"] }, 1, 0],
+                        },
                     },
                     cartAdds: {
-                        $sum: { $cond: [{ $eq: ["$eventType", "cart_add"] }, 1, 0] },
+                        $sum: {
+                            $cond: [{ $eq: ["$eventType", "cart_add"] }, 1, 0],
+                        },
                     },
                 },
             },
@@ -49,7 +55,12 @@ export const getSellerAnalytics = async (sellerId) => {
         Order.aggregate([
             { $match: { paymentStatus: "paid", "items.seller": sellerId } },
             { $unwind: "$items" },
-            { $match: { "items.seller": sellerId } },
+            {
+                $match: {
+                    "items.seller": sellerId,
+                    "items.fulfillmentStatus": { $nin: ["cancelled", "returned"] },
+                },
+            },
             {
                 $group: {
                     _id: null,
